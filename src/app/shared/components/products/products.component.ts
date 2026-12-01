@@ -1,5 +1,18 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, Input, OnChanges, OnDestroy, OnInit, SimpleChanges, TemplateRef, ViewChild } from '@angular/core';
+import {
+    Component,
+    DestroyRef,
+    HostListener,
+    inject,
+    Input,
+    OnChanges,
+    OnDestroy,
+    OnInit,
+    SimpleChanges,
+    TemplateRef,
+    ViewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NgbModal, NgbOffcanvas, NgbOffcanvasRef } from '@ng-bootstrap/ng-bootstrap';
@@ -28,6 +41,7 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
     products$!: Observable<ProductModel[]>;
     @Input() categoryId: string | undefined;
     @Input() brandId: string | undefined;
+    @Input() curatedProducts?: ProductModel[];
     selectedProduct: ProductModel | null = null;
     itemsPerPage = 10;
     currentPage = 1;
@@ -36,6 +50,7 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
     sortBy: 'title' | 'price-asc' | 'price-desc' | 'createdAt' = 'title';
     showFilters = false;
     @ViewChild('mobileFilters') private mobileFilters!: TemplateRef<unknown>;
+    private readonly destroyRef = inject(DestroyRef);
     private filterPanel?: NgbOffcanvasRef;
     private initialized = false;
     private selectedVariants: Record<string, string> = {};
@@ -63,7 +78,7 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
         }
 
         // Check for promo query parameter
-        this.route.queryParams.subscribe(params => {
+        this.route.queryParams.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
             if (params['promo'] === 'true') {
                 this.filterOptions.hasPromotion = true;
             }
@@ -73,7 +88,7 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     ngOnChanges(changes: SimpleChanges): void {
-        if (!changes['brandId'] && !changes['categoryId']) return;
+        if (!changes['brandId'] && !changes['categoryId'] && !changes['curatedProducts']) return;
         this.filterOptions = {};
         if (this.categoryId) this.filterOptions.categoryId = [this.categoryId];
         if (this.brandId) this.filterOptions.brandId = [this.brandId];
@@ -137,6 +152,11 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     loadProducts(): void {
+        if (this.curatedProducts !== undefined) {
+            this.setProducts(this.curatedProducts);
+            return;
+        }
+
         // Prepare sort parameter for server
         let sortParam: string | undefined;
         switch (this.sortBy) {
@@ -162,15 +182,24 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
                 sort: sortParam,
             })
             .subscribe(data => {
-                this.products$ = of(data.data);
+                this.setProducts(data.data);
                 this.totalItems$ = of(data.length);
-                for (const product of data.data) {
-                    product.variants = product.variants.filter(v => !v.isDeleted);
-                    if (product.variants && product.variants.length > 0) {
-                        this.selectedVariants[product.id] = product.variants[0].id;
-                    }
-                }
             });
+    }
+
+    get isCurated(): boolean {
+        return this.curatedProducts !== undefined;
+    }
+
+    private setProducts(products: ProductModel[]): void {
+        this.selectedVariants = {};
+        this.products$ = of(
+            products.map(product => {
+                const variants = product.variants.filter(variant => !variant.isDeleted);
+                if (variants.length) this.selectedVariants[product.id] = variants[0].id;
+                return { ...product, variants };
+            }),
+        );
     }
 
     toggleFilters(): void {

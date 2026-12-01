@@ -1,0 +1,40 @@
+@if (page$ | async; as page) {
+    @if (page.kind === 'ready') {
+        <header class="sf-container sf-page-header collection-header">
+            <h1>{{ page.collection.title }}</h1>
+            @if (page.collection.description) {
+                <p>{{ page.collection.description }}</p>
+            }
+        </header>
+        @if (page.collection.products.length) {
+            <app-products [curatedProducts]="page.collection.products"></app-products>
+        } @else {
+            <div class="sf-container collection-state">
+                <p>В этой подборке пока нет товаров.</p>
+                <a class="sf-text-link" routerLink="/products">Перейти в каталог</a>
+            </div>
+        }
+    } @else {
+        <div class="sf-container sf-page-header collection-state">
+            @switch (page.kind) {
+                @case ('loading') {
+                    <p role="status">Загружаем подборку…</p>
+                }
+                @case ('missing') {
+                    <h1>Подборка недоступна</h1>
+                }
+                @case ('error') {
+                    <h1>Не удалось загрузить подборку</h1>
+                }
+            }
+            @if (page.kind !== 'loading') {
+                <div class="collection-actions">
+                    @if (page.kind === 'error') {
+                        <button class="btn btn-outline-primary" type="button" (click)="retry()">Повторить попытку</button>
+                    }
+                    <a class="sf-text-link" routerLink="/products">Перейти в каталог</a>
+                </div>
+            }
+        </div>
+    }
+}

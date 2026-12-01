@@ -1,4 +1,4 @@
-@if (!categoryId && !brandId) {
+@if (!isCurated && !categoryId && !brandId) {
     <header class="sf-container sf-page-header">
         <nav aria-label="Навигационная цепочка" class="catalog-breadcrumb"><a href="/">Главная</a><span>/</span>Каталог</nav>
         <p class="sf-eyebrow">Забота о коже каждый день</p>
@@ -6,44 +6,48 @@
         <p>Найдите своё средство — по потребности, бренду или привычному этапу ухода.</p>
     </header>
 }
-<div class="sf-container catalog-layout">
-    <aside class="catalog-sidebar" id="catalog-filters" aria-label="Фильтры каталога">
-        <div class="filters-heading">
-            <h2>Фильтры</h2>
-        </div>
-        @if (!showFilters) {
-            <app-product-filter [initialFilters]="filterOptions" (filterChange)="onFilterChange($event)"></app-product-filter>
-        }
-        <div class="filter-help">
-            <h3>Сложно выбрать?</h3>
-            <p>Поможем разобраться и найти подходящий уход.</p>
-            <a href="https://t.me/vikskvor" target="_blank" rel="noopener">Спросить косметолога →</a>
-        </div>
-    </aside>
+<div class="sf-container catalog-layout" [class.collection-layout]="isCurated">
+    @if (!isCurated) {
+        <aside class="catalog-sidebar" id="catalog-filters" aria-label="Фильтры каталога">
+            <div class="filters-heading">
+                <h2>Фильтры</h2>
+            </div>
+            @if (!showFilters) {
+                <app-product-filter [initialFilters]="filterOptions" (filterChange)="onFilterChange($event)"></app-product-filter>
+            }
+            <div class="filter-help">
+                <h3>Сложно выбрать?</h3>
+                <p>Поможем разобраться и найти подходящий уход.</p>
+                <a href="https://t.me/vikskvor" target="_blank" rel="noopener">Спросить косметолога →</a>
+            </div>
+        </aside>
+    }
     <section class="catalog-results" aria-label="Товары">
-        <div class="results-toolbar">
-            <button
-                class="btn btn-outline-primary open-filters"
-                type="button"
-                [attr.aria-expanded]="showFilters"
-                aria-haspopup="dialog"
-                (click)="toggleFilters()"
-            >
-                Фильтры
-                @if (activeFiltersCount) {
-                    <span>{{ activeFiltersCount }}</span>
-                }</button
-            ><span class="results-count" aria-live="polite">Найдено {{ (totalItems$ | async) ?? 0 }} товаров</span
-            ><label class="sort-controls"
-                >Сначала
-                <select class="form-select" aria-label="Сортировка товаров" [(ngModel)]="sortBy" (change)="onSortChange(sortBy)">
-                    <option value="title">по названию</option>
-                    <option value="price-asc">дешевле</option>
-                    <option value="price-desc">дороже</option>
-                    <option value="createdAt">новинки</option>
-                </select></label
-            >
-        </div>
+        @if (!isCurated) {
+            <div class="results-toolbar">
+                <button
+                    class="btn btn-outline-primary open-filters"
+                    type="button"
+                    [attr.aria-expanded]="showFilters"
+                    aria-haspopup="dialog"
+                    (click)="toggleFilters()"
+                >
+                    Фильтры
+                    @if (activeFiltersCount) {
+                        <span>{{ activeFiltersCount }}</span>
+                    }</button
+                ><span class="results-count" aria-live="polite">Найдено {{ (totalItems$ | async) ?? 0 }} товаров</span
+                ><label class="sort-controls"
+                    >Сначала
+                    <select class="form-select" aria-label="Сортировка товаров" [(ngModel)]="sortBy" (change)="onSortChange(sortBy)">
+                        <option value="title">по названию</option>
+                        <option value="price-asc">дешевле</option>
+                        <option value="price-desc">дороже</option>
+                        <option value="createdAt">новинки</option>
+                    </select></label
+                >
+            </div>
+        }
         @if (products$ | async; as products) {
             <div class="products-grid">
                 @for (product of products; track product.id) {
@@ -116,14 +120,14 @@
                     </article>
                 }
             </div>
-            @if (products.length === 0) {
+            @if (!isCurated && products.length === 0) {
                 <div class="empty-state">
                     <h2>Товары не найдены</h2>
                     <p>Попробуйте изменить параметры поиска или сбросить фильтры.</p>
                     <button class="btn btn-outline-primary" (click)="resetFilters()">Сбросить фильтры</button>
                 </div>
             }
-            @if (products.length > 0) {
+            @if (!isCurated && products.length > 0) {
                 <div class="pagination-wrapper">
                     <app-pagination
                         [totalItems]="(totalItems$ | async) ?? 0"
@@ -137,14 +141,16 @@
         }
     </section>
 </div>
-<section class="sf-container catalog-consult">
-    <div>
-        <p class="sf-eyebrow">Индивидуальный подход</p>
-        <h2>Не нужно выбирать в одиночку</h2>
-        <p>Косметолог поможет составить ваш домашний уход.</p>
-    </div>
-    <a class="sf-button" href="https://t.me/vikskvor" target="_blank" rel="noopener">Помочь с выбором →</a>
-</section>
+@if (!isCurated) {
+    <section class="sf-container catalog-consult">
+        <div>
+            <p class="sf-eyebrow">Индивидуальный подход</p>
+            <h2>Не нужно выбирать в одиночку</h2>
+            <p>Косметолог поможет составить ваш домашний уход.</p>
+        </div>
+        <a class="sf-button" href="https://t.me/vikskvor" target="_blank" rel="noopener">Помочь с выбором →</a>
+    </section>
+}
 
 <ng-template #mobileFilters let-panel>
     <div class="offcanvas-header">

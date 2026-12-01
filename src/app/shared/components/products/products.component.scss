@@ -17,6 +17,10 @@
     grid-template-columns: 205px minmax(0, 1fr);
     gap: 40px;
     padding-bottom: 50px;
+
+    &.collection-layout {
+        display: block;
+    }
 }
 .catalog-sidebar {
     position: sticky;

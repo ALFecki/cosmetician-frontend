@@ -55,6 +55,12 @@ export const routes: Routes = [
         title: 'Все товары - SkViDerm',
     },
     {
+        path: 'collections/:slug',
+        loadComponent: () => import('./features/product-collection/product-collection.component').then(m => m.ProductCollectionComponent),
+        canActivate: [MaintenanceGuard],
+        title: 'Подборка товаров — SkViDerm',
+    },
+    {
         path: 'login',
         loadComponent: () => import('./shared/components/login/login.component').then(m => m.LoginComponent),
         canActivate: [MaintenanceGuard],

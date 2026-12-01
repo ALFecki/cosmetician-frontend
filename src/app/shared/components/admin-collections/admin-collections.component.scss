@@ -1,0 +1,167 @@
+:host {
+    display: block;
+}
+
+h1 {
+    margin: 0 0 20px;
+    font-size: 27px;
+    font-weight: 650;
+    letter-spacing: -0.8px;
+}
+
+h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+}
+
+.collection-heading,
+.collection-list li,
+.product-row,
+.search-result {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.collection-heading,
+.collection-list li {
+    flex-wrap: wrap;
+}
+
+.collection-heading {
+    margin-bottom: 20px;
+
+    h1 {
+        margin: 0;
+    }
+}
+
+.surface {
+    background: #fff;
+    border: 1px solid var(--admin-line);
+    border-radius: 8px;
+}
+
+.editor,
+.collection-list li,
+.empty-state {
+    padding: 14px;
+}
+
+.collection-list li + li,
+.fields + .fields {
+    border-top: 1px solid var(--admin-line);
+}
+
+.editor {
+    max-width: 820px;
+}
+
+.fields {
+    display: grid;
+    gap: 6px;
+
+    & + & {
+        margin-top: 14px;
+        padding-top: 14px;
+    }
+
+    label {
+        margin-top: 4px;
+        font-weight: 600;
+    }
+}
+
+.form-control {
+    border-color: var(--admin-line);
+    font-size: 14px;
+}
+
+.btn {
+    min-height: 36px;
+    font-size: 13px;
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--admin-accent);
+    --bs-btn-border-color: var(--admin-accent);
+    --bs-btn-hover-bg: #96324d;
+    --bs-btn-hover-border-color: #96324d;
+    --bs-btn-disabled-bg: var(--admin-accent);
+    --bs-btn-disabled-border-color: var(--admin-accent);
+}
+
+.back-link {
+    color: var(--admin-accent);
+    padding-left: 0;
+}
+
+.muted {
+    color: var(--admin-muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.editor-actions,
+.editor .alert {
+    margin-top: 14px;
+}
+
+.fields p {
+    margin: 0;
+}
+
+.search-results,
+.selected-products {
+    margin: 0;
+}
+
+.search-results {
+    display: grid;
+    gap: 4px;
+    max-height: 14rem;
+    overflow: auto;
+}
+
+.search-result {
+    width: 100%;
+    text-align: left;
+}
+
+.selected-products {
+    padding-left: 24px;
+
+    li {
+        padding: 6px 0;
+        border-bottom: 1px solid var(--admin-line);
+    }
+
+    .actions {
+        flex-shrink: 0;
+
+        button {
+            min-width: 36px;
+        }
+    }
+}
+
+@media (max-width: 480px) {
+    .form-control {
+        font-size: 16px;
+    }
+
+    .product-row {
+        flex-wrap: wrap;
+    }
+}
