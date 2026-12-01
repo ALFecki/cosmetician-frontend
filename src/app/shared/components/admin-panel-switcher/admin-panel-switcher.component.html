@@ -143,6 +143,8 @@
                 <app-admin-promotions (unavailable)="loadLegacyPromotions()"></app-admin-promotions>
             } @else if (currentModel === 'articles') {
                 <app-admin-articles></app-admin-articles>
+            } @else if (currentModel === 'collections') {
+                <app-admin-collections></app-admin-collections>
             } @else {
                 <div class="page-heading">
                     <div>

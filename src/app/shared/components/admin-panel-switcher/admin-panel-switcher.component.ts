@@ -31,6 +31,7 @@ import { ToastService } from '../../services/toast.service';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
 import { AdminArticlesComponent } from '../admin-articles/admin-articles.component';
 import { AdminCatalogPricesComponent } from '../admin-catalog-prices/admin-catalog-prices.component';
+import { AdminCollectionsComponent } from '../admin-collections/admin-collections.component';
 import { AdminOrdersComponent } from '../admin-orders/admin-orders.component';
 import { AdminPromotionsComponent } from '../admin-promotions/admin-promotions.component';
 import { GenericTableComponent } from '../generic-table/generic-table.component';
@@ -83,6 +84,7 @@ interface ModelConfig {
         StatisticsComponent,
         AdminArticlesComponent,
         AdminCatalogPricesComponent,
+        AdminCollectionsComponent,
         AdminOrdersComponent,
         AdminPromotionsComponent,
         GenericTableComponent,
@@ -97,6 +99,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
     @ViewChild(AdminCatalogPricesComponent) private adminCatalogPrices?: AdminCatalogPricesComponent;
     @ViewChild(AdminPromotionsComponent) private adminPromotions?: AdminPromotionsComponent;
     @ViewChild(AdminArticlesComponent) private adminArticles?: AdminArticlesComponent;
+    @ViewChild(AdminCollectionsComponent) private adminCollections?: AdminCollectionsComponent;
 
     availableModels = [
         { key: 'orders', title: 'Заказы' },
@@ -119,6 +122,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
             title: 'Продвижение',
             items: [
                 { key: 'promotions', title: 'Акции и промокоды', icon: 'tag' },
+                { key: 'collections', title: 'Подборки', icon: 'grid-3x2-gap-fill' },
                 { key: 'banners', title: 'Баннеры', icon: 'grid' },
                 { key: 'articles', title: 'Статьи', icon: 'card-text' },
             ],
@@ -640,6 +644,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
 
     getCurrentModelTitle(): string {
         if (this.currentModel === 'articles') return 'Статьи';
+        if (this.currentModel === 'collections') return 'Подборки';
         return this.currentModel === 'settings' ? 'Настройки' : this.currentModelConfig?.title || '';
     }
 
@@ -653,7 +658,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
 
     get hasList(): boolean {
         return (
-            !['statistics', 'orders', 'settings', 'articles'].includes(this.currentModel) &&
+            !['statistics', 'orders', 'settings', 'articles', 'collections'].includes(this.currentModel) &&
             (this.currentModel !== 'promotions' || this.legacyPromotions)
         );
     }
@@ -727,6 +732,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
     canLeave(): boolean {
         if (this.currentModel === 'promotions' && this.adminPromotions && !this.adminPromotions.canLeave()) return false;
         if (this.currentModel === 'articles' && this.adminArticles && !this.adminArticles.canLeave()) return false;
+        if (this.currentModel === 'collections' && this.adminCollections && !this.adminCollections.canLeave()) return false;
         if (
             this.saving ||
             this.savingVariant ||
@@ -748,6 +754,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
             (this.editorOpen && this.hasUnsavedChanges) ||
             this.adminPromotions?.hasPendingChanges ||
             this.adminArticles?.hasPendingChanges ||
+            this.adminCollections?.hasPendingChanges ||
             this.adminCatalogPrices?.applying
         ) {
             event.preventDefault();

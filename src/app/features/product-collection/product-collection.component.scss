@@ -1,0 +1,20 @@
+.collection-header {
+    overflow-wrap: anywhere;
+
+    p {
+        white-space: pre-line;
+        margin-bottom: 0;
+    }
+}
+
+.collection-state {
+    padding-bottom: 40px;
+}
+
+.collection-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+    margin-top: 20px;
+}

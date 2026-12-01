@@ -1,0 +1,200 @@
+@if (editorOpen) {
+    <button type="button" class="btn btn-link back-link" [disabled]="saving" (click)="close()">← К списку подборок</button>
+    <h1>{{ editing ? 'Редактирование подборки' : 'Новая подборка' }}</h1>
+    <form [formGroup]="form" (ngSubmit)="save(editing?.isPublished ?? false)">
+        <fieldset class="editor surface" [disabled]="saving">
+            <div class="fields">
+                <label for="collection-title">Название</label>
+                <input class="form-control" id="collection-title" name="title" formControlName="title" required />
+                <label for="collection-slug">Адрес подборки</label>
+                <input
+                    class="form-control"
+                    id="collection-slug"
+                    name="slug"
+                    formControlName="slug"
+                    maxlength="80"
+                    aria-describedby="collection-slug-hint"
+                    [readOnly]="!!editing"
+                    required
+                />
+                <small id="collection-slug-hint" class="muted">
+                    {{ editing ? 'Адрес закреплён за подборкой.' : 'Строчные латинские буквы и цифры, разделённые дефисами.' }}
+                </small>
+                <label for="collection-description">Описание</label>
+                <textarea
+                    class="form-control"
+                    id="collection-description"
+                    name="description"
+                    formControlName="description"
+                    rows="3"
+                ></textarea>
+            </div>
+            <section class="fields" aria-labelledby="collection-products-heading">
+                <h2 id="collection-products-heading">
+                    Товары <small class="muted">{{ productIds.length }} из {{ maxProducts }}</small>
+                </h2>
+                <label for="collection-product-search">Поиск товаров</label>
+                <input
+                    class="form-control"
+                    type="search"
+                    id="collection-product-search"
+                    name="productSearch"
+                    placeholder="Название или бренд"
+                    maxlength="120"
+                    [formControl]="search"
+                    (keydown.enter)="$event.preventDefault()"
+                />
+                @if (searchError) {
+                    <p class="muted" role="alert">Не удалось найти товары. Попробуйте изменить запрос.</p>
+                } @else if (matches === null) {
+                    <p class="muted" role="status">Поиск товаров…</p>
+                } @else if (matches.length) {
+                    <ul class="search-results list-unstyled" aria-label="Результаты поиска">
+                        @for (product of matches; track product.id) {
+                            <li>
+                                <button
+                                    type="button"
+                                    class="btn btn-light search-result"
+                                    [disabled]="productIds.includes(product.id) || productIds.length >= maxProducts"
+                                    [attr.aria-label]="'Добавить «' + productTitle(product) + '»'"
+                                    (click)="addProduct(product)"
+                                >
+                                    <span
+                                        >{{ productTitle(product) }} <small class="muted d-block">{{ product.brandTitle }}</small></span
+                                    >
+                                    <span>{{ productIds.includes(product.id) ? 'Добавлен' : 'Добавить' }}</span>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                } @else if (search.value.trim()) {
+                    <p class="muted" role="status">Товары не найдены.</p>
+                }
+                @if (loadingProducts) {
+                    <p class="muted" role="status">Загрузка названий товаров…</p>
+                } @else if (selectedProductsError) {
+                    <div class="product-row" role="alert">
+                        <span>Не удалось загрузить названия товаров.</span>
+                        <button type="button" class="btn btn-light btn-sm" (click)="loadSelectedProducts()">Повторить</button>
+                    </div>
+                }
+                @if (productIds.length) {
+                    <ol class="selected-products" aria-label="Выбранные товары в порядке показа">
+                        @for (id of productIds; track id; let index = $index) {
+                            @let title = selectedProductTitle(id);
+                            <li>
+                                <div class="product-row">
+                                    <span>{{ title }}</span>
+                                    <div class="actions">
+                                        <button
+                                            type="button"
+                                            class="btn btn-light btn-sm"
+                                            [attr.aria-label]="'Переместить выше «' + title + '»'"
+                                            [disabled]="$first"
+                                            (click)="moveProduct(index, -1)"
+                                        >
+                                            ↑
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="btn btn-light btn-sm"
+                                            [attr.aria-label]="'Переместить ниже «' + title + '»'"
+                                            [disabled]="$last"
+                                            (click)="moveProduct(index, 1)"
+                                        >
+                                            ↓
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="btn btn-light btn-sm"
+                                            [attr.aria-label]="'Убрать «' + title + '»'"
+                                            (click)="removeProduct(index)"
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
+                                </div>
+                            </li>
+                        }
+                    </ol>
+                } @else {
+                    <p class="muted">Для публикации добавьте хотя бы один товар.</p>
+                }
+            </section>
+            @if (error) {
+                <p class="alert alert-danger" role="alert">{{ error }}</p>
+            }
+            <div class="actions editor-actions">
+                @if (editing?.isPublished) {
+                    <button class="btn btn-light" type="button" (click)="save(false)">Скрыть с витрины</button>
+                    <button class="btn btn-primary" type="submit" [disabled]="!productIds.length">Сохранить изменения</button>
+                } @else {
+                    <button class="btn btn-light" type="submit">Сохранить черновик</button>
+                    <button class="btn btn-primary" type="button" [disabled]="!productIds.length" (click)="save(true)">Опубликовать</button>
+                }
+                @if (saving) {
+                    <span class="muted" role="status">Сохранение…</span>
+                }
+            </div>
+        </fieldset>
+    </form>
+} @else {
+    <div class="collection-heading">
+        <h1>Подборки</h1>
+        <button type="button" class="btn btn-primary" [disabled]="loading || !!error" (click)="open()">Создать подборку</button>
+    </div>
+    @if (feedback) {
+        <p class="feedback" role="status">{{ feedback }}</p>
+    }
+    @if (loading) {
+        <p class="surface empty-state" role="status">Загрузка подборок…</p>
+    } @else if (error) {
+        <div class="alert alert-danger product-row" role="alert">
+            <span>{{ error }}</span>
+            <button type="button" class="btn btn-light btn-sm" (click)="load()">Повторить</button>
+        </div>
+    } @else if (!collections.length) {
+        <p class="surface empty-state">Подборок пока нет.</p>
+    } @else {
+        <ul class="surface collection-list list-unstyled">
+            @for (collection of collections; track collection.id) {
+                <li>
+                    <div>
+                        <h2>{{ collection.title }}</h2>
+                        <span class="muted"
+                            >{{ collection.isPublished ? 'Опубликована' : 'Черновик' }} · Товаров {{ collection.productIds.length }}</span
+                        >
+                    </div>
+                    <div class="actions">
+                        @if (collection.isPublished) {
+                            <a
+                                class="btn btn-light"
+                                [href]="collectionPath(collection)"
+                                target="_blank"
+                                rel="noopener"
+                                [attr.aria-label]="'Открыть на витрине «' + collection.title + '»'"
+                                >На витрине</a
+                            >
+                            <button
+                                type="button"
+                                class="btn btn-light"
+                                [attr.aria-label]="'Скопировать ссылку «' + collection.title + '»'"
+                                (click)="copyLink(collection)"
+                            >
+                                Скопировать ссылку
+                            </button>
+                        }
+                        <button
+                            type="button"
+                            class="btn btn-light"
+                            [attr.aria-label]="'Редактировать «' + collection.title + '»'"
+                            (click)="open(collection)"
+                        >
+                            Редактировать
+                        </button>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+}
