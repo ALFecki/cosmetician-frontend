@@ -26,7 +26,7 @@
     </div>
 </section>
 <app-brands></app-brands>
-<app-product-carousel></app-product-carousel>
+<app-product-carousel [featureBundles]="true"></app-product-carousel>
 <app-about-me></app-about-me>
 @if (featuredArticles$ | async; as featured) {
     @if (featured.length) {

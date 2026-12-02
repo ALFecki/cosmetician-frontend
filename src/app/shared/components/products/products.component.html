@@ -1,9 +1,22 @@
 @if (!isCurated && !categoryId && !brandId) {
     <header class="sf-container sf-page-header">
-        <nav aria-label="Навигационная цепочка" class="catalog-breadcrumb"><a href="/">Главная</a><span>/</span>Каталог</nav>
+        <nav aria-label="Навигационная цепочка" class="catalog-breadcrumb">
+            <a routerLink="/">Главная</a><span>/</span>
+            @if (bundlesOnly) {
+                <a routerLink="/products">Каталог</a><span>/</span>Наборы
+            } @else {
+                Каталог
+            }
+        </nav>
         <p class="sf-eyebrow">Забота о коже каждый день</p>
-        <h1>Каталог ухода</h1>
-        <p>Найдите своё средство — по потребности, бренду или привычному этапу ухода.</p>
+        <h1>{{ bundlesOnly ? 'Наборы' : 'Каталог ухода' }}</h1>
+        @if (!bundlesOnly) {
+            <p>Найдите своё средство — по потребности, бренду или привычному этапу ухода.</p>
+        }
+        <nav class="catalog-tabs" aria-label="Разделы каталога">
+            <a routerLink="/products" [attr.aria-current]="bundlesOnly ? null : 'page'">Все товары</a>
+            <a routerLink="/bundles" [attr.aria-current]="bundlesOnly ? 'page' : null">Наборы</a>
+        </nav>
     </header>
 }
 <div class="sf-container catalog-layout" [class.collection-layout]="isCurated">
@@ -69,7 +82,9 @@
                         @if (product.brand) {
                             <p class="product-brand">{{ product.brand.title }}</p>
                         }
-                        <button type="button" class="product-name" (click)="openProductDetails(product)">{{ product.title }}</button>
+                        <a class="product-name" [href]="'/product/' + product.id" (click)="openProductDetailsFromLink($event, product)">
+                            {{ product.title }}
+                        </a>
                         @if (product.productType) {
                             <p class="product-type">{{ product.productType.title }}</p>
                         }

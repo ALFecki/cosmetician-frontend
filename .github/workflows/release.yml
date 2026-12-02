@@ -35,6 +35,8 @@ jobs:
               run: yarn install --frozen-lockfile --non-interactive
             - name: Production build
               run: yarn build --configuration production
+            - name: Prepare storefront SEO pages
+              run: python3 -B tools/prepare_storefront_seo.py dist/proskin-frontend/browser
             - name: Package build candidate
               run: tar -czf "$RUNNER_TEMP/frontend.tar.gz" -C dist/proskin-frontend/browser .
             - uses: actions/upload-artifact@v4
@@ -74,6 +76,8 @@ jobs:
               run: yarn test:storefront-preview
             - name: Test release transport
               run: python3 -B -m unittest discover -s tools -p test_deploy_production.py
+            - name: Test storefront SEO preparation
+              run: python3 -B -m unittest discover -s tools -p test_prepare_storefront_seo.py
             - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
               with:
                   name: frontend-build-${{ github.sha }}

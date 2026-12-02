@@ -230,6 +230,18 @@
                                     : 'Добавить в корзину'
                             }}
                         </button>
+                        @if (product.bundles?.length) {
+                            <section class="bundle-memberships" aria-labelledby="bundle-memberships-heading">
+                                <h2 id="bundle-memberships-heading">Входит в набор</h2>
+                                <ul>
+                                    @for (bundle of product.bundles; track bundle.id) {
+                                        <li>
+                                            <a [routerLink]="['/product', bundle.id]">{{ bundle.title }}</a>
+                                        </li>
+                                    }
+                                </ul>
+                            </section>
+                        }
                         <div class="features">
                             <h6 class="mb-3 text-center">
                                 <i-bs name="award-fill" class="me-2"></i-bs>

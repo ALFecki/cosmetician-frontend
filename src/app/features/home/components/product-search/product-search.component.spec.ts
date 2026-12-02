@@ -52,9 +52,12 @@ describe('Catalog search keyboard interaction', () => {
         ] as ProductModel[];
         fixture.componentInstance.selectedIndex = 1;
         fixture.detectChanges();
-        const result: HTMLElement = fixture.nativeElement.querySelector('.search-result-item');
+        const result: HTMLAnchorElement = fixture.nativeElement.querySelector('.search-result-item');
+        expect(result.getAttribute('href')).toBe('/product/focused');
         result.focus();
-        result.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+        result.dispatchEvent(enter);
+        if (!enter.defaultPrevented) result.click();
         expect(TestBed.inject(Router).navigate).toHaveBeenCalledOnceWith(['/product', 'focused']);
         fixture.destroy();
     }));
@@ -69,15 +72,29 @@ describe('Catalog search keyboard interaction', () => {
         expect(closes).toBe(1);
         fixture.destroy();
     }));
-    it('uses the authoritative search result price when visible and honors hidden prices', () => {
+    it('shows savings against the visible quote and hides both amounts when price is on request', fakeAsync(() => {
         const product = {
             id: 'care',
+            title: 'Набор',
+            description: '',
+            brand: { title: 'SkViDerm' },
             variants: [
                 { id: 'archived-default', isDefault: true, isDeleted: true, price: 1 },
-                { id: 'active', price: 20, promotionPrice: { finalCents: 1250, savingCents: 750, promotionId: 'best' } },
+                { id: 'active', price: 470, promotionPrice: { finalCents: 41240, savingCents: 5760, promotionId: 'best' } },
             ],
+            bundleItems: [{ variantId: 'cream', name: 'Крем', quantity: 2, isGift: false }],
+            bundleSeparatePriceCents: 51540,
         } as ProductModel;
-        expect(fixture.componentInstance.getProductPrice(product)).toBe('12.50 р.');
-        expect(fixture.componentInstance.getProductPrice({ ...product, isPriceHidden: true })).toBe('Цена по запросу');
-    });
+        fixture.componentInstance.searchQuery = 'набор';
+        fixture.componentInstance.searchResults = [product, { ...product, id: 'hidden', isPriceHidden: true }];
+        fixture.detectChanges();
+        tick(100);
+
+        const results = fixture.nativeElement.querySelectorAll('.search-result-item');
+        expect(results[0].textContent).toMatch(/412\.40\s*р\./);
+        expect(results[0].querySelector('.bundle-savings')?.textContent).toMatch(/Выгода\s+103\.00\s*р\./);
+        expect(results[1].textContent).toContain('Цена по запросу');
+        expect(results[1].textContent).not.toMatch(/412\.40|103\.00|Выгода/);
+        fixture.destroy();
+    }));
 });

@@ -1,5 +1,5 @@
 @if (target) {
-    <button type="button" class="btn btn-link back-link" [disabled]="saving" (click)="close()">К списку наборов</button>
+    <button type="button" class="btn btn-link back-link" [disabled]="busy" (click)="close()">К списку наборов</button>
 }
 <h1>{{ target ? target.title || 'Новый набор' : 'Наборы' }}</h1>
 
@@ -12,7 +12,7 @@
             <button type="button" class="btn btn-light" (click)="loadDetail()">Повторить</button>
         </div>
     } @else {
-        <fieldset class="surface editor" [disabled]="saving">
+        <fieldset class="surface editor" [disabled]="busy">
             <legend>{{ details ? 'Шаг 1. Название, цена и фото' : 'Настройки витрины' }}</legend>
             @if (details; as fields) {
                 <div class="bundle-details">
@@ -103,7 +103,7 @@
                 <p class="alert alert-danger save-error" role="alert">{{ photoError }}</p>
             }
         </fieldset>
-        <fieldset class="surface editor" [disabled]="saving">
+        <fieldset class="surface editor" [disabled]="busy">
             <legend>{{ details ? 'Шаг 2. Добавьте товары и подарки' : 'Добавьте товары и подарки' }}</legend>
             @if (canAdd) {
                 <div class="product-search">
@@ -174,7 +174,7 @@
             </div>
         </fieldset>
 
-        <fieldset class="surface editor" [disabled]="saving">
+        <fieldset class="surface editor" [disabled]="busy">
             <legend>
                 {{ details ? 'Шаг 3. Проверьте и сохраните набор' : 'Проверьте и сохраните состав' }}
                 <small class="muted">{{ items.length }} из {{ maxItems }}</small>
@@ -265,15 +265,21 @@
                 <button type="button" class="btn btn-primary" [disabled]="!canSave" (click)="save()">
                     {{ details ? 'Сохранить набор' : 'Сохранить состав' }}
                 </button>
+                @if (isSavedBundle) {
+                    <button type="button" class="btn btn-outline-danger" (click)="deleteBundle()">Удалить набор</button>
+                }
                 @if (saving) {
                     <span class="muted" role="status">{{ uploadingPhoto ? 'Загружаем фото…' : 'Сохранение…' }}</span>
+                }
+                @if (deleting) {
+                    <span class="muted" role="status">Удаляем набор…</span>
                 }
                 @if (saved) {
                     <span class="muted" role="status">{{ details ? 'Набор сохранён.' : 'Состав сохранён.' }}</span>
                 }
             </div>
-            @if (saveError) {
-                <p class="alert alert-danger save-error" role="alert">{{ saveError }}</p>
+            @if (operationError) {
+                <p class="alert alert-danger save-error" role="alert">{{ operationError }}</p>
             }
         </fieldset>
     }
@@ -295,14 +301,47 @@
         <ul class="surface bundle-list list-unstyled" aria-label="Сохранённые наборы">
             @for (bundle of bundles; track bundle.productId) {
                 <li>
-                    <button class="btn btn-light result" type="button" [attr.aria-label]="bundle.title" (click)="open(bundle)">
-                        <span>{{ bundle.title }}</span>
-                        <small class="muted">
-                            Позиций: {{ bundle.items.length }}
-                            @if (bundle.isActive === false) {
-                                · Скрыт с витрины
-                            }
-                        </small>
+                    <button
+                        class="btn btn-light result bundle-preview"
+                        type="button"
+                        [attr.aria-label]="bundle.title"
+                        [attr.aria-describedby]="'bundle-summary-' + bundle.productId"
+                        (click)="open(bundle)"
+                    >
+                        <img [src]="bundle.image | imageUrl" alt="" width="56" height="56" loading="lazy" />
+                        <span class="bundle-preview-body">
+                            <strong>{{ bundle.title }}</strong>
+                            <span [id]="'bundle-summary-' + bundle.productId" class="bundle-preview-body">
+                                <span class="bundle-preview-meta">
+                                    @if (bundle.priceCents !== undefined) {
+                                        <span class="bundle-preview-price">{{ formatPrice(bundle.priceCents) }}</span>
+                                    }
+                                    @if (bundle.isActive !== undefined) {
+                                        <small class="muted">{{ bundle.isActive ? 'На витрине' : 'Скрыт с витрины' }}</small>
+                                    }
+                                    @if (bundle.isPriceHidden) {
+                                        <small class="muted">Цена скрыта</small>
+                                    }
+                                    <small class="muted">Позиций: {{ bundle.items.length }}</small>
+                                </span>
+                                <span class="bundle-preview-items">
+                                    @for (item of bundle.items.slice(0, 2); track $index) {
+                                        <small class="muted">
+                                            {{ item.name }}
+                                            @if (item.volume !== undefined) {
+                                                {{ item.volume }} мл
+                                            }
+                                            @if (item.quantity > 1) {
+                                                ×{{ item.quantity }}
+                                            }
+                                        </small>
+                                    }
+                                    @if (bundle.items.length > 2) {
+                                        <small class="muted">ещё {{ bundle.items.length - 2 }}</small>
+                                    }
+                                </span>
+                            </span>
+                        </span>
                     </button>
                 </li>
             }

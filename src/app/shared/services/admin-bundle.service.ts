@@ -36,6 +36,10 @@ export class AdminBundleService {
             .pipe(map(response => response.data));
     }
 
+    delete(productId: string) {
+        return this.http.delete<void>(this.url + '/' + encodeURIComponent(productId));
+    }
+
     uploadImage(file: File) {
         return uploadImage(this.http, environment.server_url, file);
     }

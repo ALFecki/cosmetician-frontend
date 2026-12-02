@@ -3,7 +3,7 @@ import { ProductModel, ProductScopeModel, ProductTypeModel } from '../models/pro
 
 export type CreateProductSchema = Omit<
     ProductModel,
-    'id' | 'brand' | 'product' | 'createdAt' | 'updatedAt' | 'isManagedBundle' | 'bundleItems' | 'bundleSeparatePriceCents'
+    'id' | 'brand' | 'product' | 'createdAt' | 'updatedAt' | 'isManagedBundle' | 'bundleItems' | 'bundleSeparatePriceCents' | 'bundles'
 >;
 export type UpdateProductSchema = Partial<CreateProductSchema>;
 // export type FilterProductSchema = UpdateProductSchema & FilterOptions; // TODO: createdAt, updatedAt
@@ -20,6 +20,7 @@ export interface FilterProductSchema extends FilterOptions {
     maxVolume?: number;
     isDeleted?: boolean;
     hasPromotion?: boolean;
+    hasBundle?: boolean;
 }
 
 export type CreateProductScopeSchema = Omit<ProductScopeModel, 'id' | 'createdAt' | 'updatedAt'>;

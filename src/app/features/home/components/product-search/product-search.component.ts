@@ -4,9 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subject, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
-import { ProductModel } from '../../../../shared/models/product.model';
+import { ProductModel, ProductVariantModel } from '../../../../shared/models/product.model';
 import { ProductService } from '../../../../shared/services/product.service';
+import { getBundleComparison } from '../../../../shared/utils/bundle.utils';
 import { ImageUrlPipe } from '../../../../shared/utils/image-url.pipe';
+import { getVariantPriceInfo } from '../../../../shared/utils/promotion.utils';
 
 @Component({
     selector: 'app-product-search',
@@ -16,6 +18,8 @@ import { ImageUrlPipe } from '../../../../shared/utils/image-url.pipe';
 })
 export class ProductSearchComponent implements OnInit, OnDestroy {
     @Output() closeSearch = new EventEmitter<void>();
+    protected readonly getBundleComparison = getBundleComparison;
+    protected readonly getVariantPriceInfo = getVariantPriceInfo;
 
     searchQuery = '';
     searchResults: ProductModel[] = [];
@@ -83,6 +87,13 @@ export class ProductSearchComponent implements OnInit, OnDestroy {
         this.close();
     }
 
+    selectProductFromLink(event: MouseEvent, product: ProductModel): void {
+        if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+            event.preventDefault();
+            this.selectProduct(product);
+        }
+    }
+
     close(): void {
         this.closeSearch.emit();
     }
@@ -127,20 +138,8 @@ export class ProductSearchComponent implements OnInit, OnDestroy {
         return product.image || 'assets/images/placeholder.png';
     }
 
-    getProductPrice(product: ProductModel): string {
-        if (product.isPriceHidden) {
-            return 'Цена по запросу';
-        }
-
+    getDefaultVariant(product: ProductModel): ProductVariantModel | undefined {
         const variants = product.variants?.filter(variant => !variant.isDeleted);
-        const defaultVariant = variants?.find(variant => variant.isDefault) || variants?.[0];
-        if (defaultVariant?.promotionPrice) {
-            return `${(defaultVariant.promotionPrice.finalCents / 100).toFixed(2)} р.`;
-        }
-        if (defaultVariant) {
-            return `${defaultVariant.price} р.`;
-        }
-
-        return 'Нет в наличии';
+        return variants?.find(variant => variant.isDefault) ?? variants?.[0];
     }
 }

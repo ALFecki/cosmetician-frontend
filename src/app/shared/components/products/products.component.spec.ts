@@ -1,9 +1,11 @@
 import { ApplicationRef } from '@angular/core';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { NgbConfig, NgbModal, NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap';
 import { of } from 'rxjs';
 import { ProductsComponent } from './products.component';
+import { routes } from '../../../app.routes';
 import { ProductModel } from '../../models/product.model';
 import { DiscountType, PromotionModel } from '../../models/promotion.model';
 import { ProductService } from '../../services/product.service';
@@ -13,6 +15,7 @@ import { ProductScopeService } from '../../services/product_scope.service';
 import { CartService } from '../../services/cart.service';
 import { AuthService } from '../../services/auth.service';
 import { LoginModalService } from '../../services/login-modal.service';
+import { MaintenanceService } from '../../services/maintenance.service';
 
 describe('Rendered catalog filters and quick view', () => {
     let fixture: ComponentFixture<ProductsComponent>;
@@ -24,7 +27,7 @@ describe('Rendered catalog filters and quick view', () => {
         TestBed.configureTestingModule({
             imports: [ProductsComponent],
             providers: [
-                provideRouter([]),
+                provideRouter(routes.filter(route => route.path === 'products' || route.path === 'bundles')),
                 { provide: ProductService, useValue: { getAll: products } },
                 { provide: BrandService, useValue: { getAll: () => of({ data: [{ id: 'brand', title: 'Brand' }] }) } },
                 { provide: CategoryService, useValue: { getAll: () => of({ data: [] }) } },
@@ -32,6 +35,7 @@ describe('Rendered catalog filters and quick view', () => {
                 { provide: CartService, useValue: { addingVariantId: () => null } },
                 { provide: AuthService, useValue: {} },
                 { provide: LoginModalService, useValue: {} },
+                { provide: MaintenanceService, useValue: { checkMaintenanceStatus: () => Promise.resolve(false) } },
             ],
         });
         TestBed.inject(NgbConfig).animation = false;
@@ -121,6 +125,32 @@ describe('Rendered catalog filters and quick view', () => {
         expect(query.brandId).toBeUndefined();
         expect(query.minPrice).toBeUndefined();
     }));
+    it('serves the bundles tab through the catalog and keeps its filter through search and reset', async () => {
+        const harness = await RouterTestingHarness.create('/products');
+        const all = harness.routeNativeElement!;
+        expect(all.querySelector('a[href="/products"]')?.getAttribute('aria-current')).toBe('page');
+        expect(products.calls.mostRecent().args[0].hasBundle).toBeUndefined();
+        const bundlesLink = all.querySelector('a[href="/bundles"]');
+        expect(bundlesLink?.textContent?.trim()).toBe('Наборы');
+        if (!bundlesLink) return;
+
+        await harness.navigateByUrl('/bundles');
+        const bundles = harness.routeNativeElement!;
+        expect(bundles.querySelector('h1')?.textContent?.trim()).toBe('Наборы');
+        expect(bundles.querySelector('a[href="/bundles"]')?.getAttribute('aria-current')).toBe('page');
+        expect(products.calls.mostRecent().args[0].hasBundle).toBeTrue();
+
+        const search: HTMLInputElement = bundles.querySelector('#searchName')!;
+        search.value = 'ежедневный уход';
+        search.dispatchEvent(new Event('input'));
+        harness.detectChanges();
+        expect(products.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ title: search.value, hasBundle: true }));
+        bundles.querySelector<HTMLButtonElement>('.empty-state button')!.click();
+        harness.detectChanges();
+        const query = products.calls.mostRecent().args[0];
+        expect(query.hasBundle).toBeTrue();
+        expect(query.title).toBeUndefined();
+    });
     for (const input of ['brandId', 'categoryId'] as const) {
         it(`reloads the current collection and resets pagination when ${input} changes`, fakeAsync(() => {
             fixture.componentRef.setInput(input, 'first');
@@ -137,19 +167,24 @@ describe('Rendered catalog filters and quick view', () => {
             expect(fixture.componentInstance.filterOptions[input]).toEqual(['second']);
         }));
     }
-    it('opens quick view with the customer selected variant id', () => {
+    it('opens quick view from the product link with the customer selected variant id', () => {
         const modal = { componentInstance: {} as Record<string, unknown> };
         spyOn(TestBed.inject(NgbModal), 'open').and.returnValue(modal as never);
         (Object.getOwnPropertyDescriptor(window, 'innerWidth')?.get as jasmine.Spy).and.returnValue(1200);
         const product = {
             id: 'care',
+            title: 'Care',
             variants: [
                 { id: 'small', price: 10, volume: 10 },
                 { id: 'large', price: 20, volume: 20 },
             ],
         } as ProductModel;
+        fixture.componentInstance.products$ = of([product]);
         fixture.componentInstance.selectVariant(product, 'large');
-        fixture.componentInstance.openProductDetails(product);
+        fixture.detectChanges();
+        const link: HTMLAnchorElement = fixture.nativeElement.querySelector('.product-name');
+        expect(link.getAttribute('href')).toBe('/product/care');
+        link.click();
         expect(modal.componentInstance['selectedVariantId']).toBe('large');
     });
     it('displays the selected variant’s quoted price and ignores old promotions when Go reports no saving', () => {

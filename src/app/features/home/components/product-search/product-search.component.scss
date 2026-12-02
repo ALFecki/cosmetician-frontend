@@ -74,6 +74,8 @@
     gap: 18px;
     padding: 18px 24px;
     cursor: pointer;
+    color: var(--sf-ink);
+    text-decoration: none;
     border-top: 1px solid var(--sf-line);
     &.selected,
     &:hover {
@@ -117,6 +119,12 @@
     font-size: 12px;
     white-space: nowrap;
     color: var(--sf-muted);
+}
+.bundle-savings {
+    display: block;
+    color: var(--sf-rose);
+    font-weight: 600;
+    white-space: normal;
 }
 .search-footer {
     padding: 14px 24px;

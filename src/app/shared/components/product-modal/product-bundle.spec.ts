@@ -192,7 +192,7 @@ describe('Bundle component navigation', () => {
 
     beforeEach(() => {
         pendingCream = new Subject();
-        const serum: ProductModel = {
+        const serum = {
             ...bundle,
             id: 'serum',
             title: 'Сыворотка',
@@ -200,6 +200,7 @@ describe('Bundle component navigation', () => {
             variants: [{ ...variantFields, id: 'serum-variant', productId: 'serum', price: 140, volume: 15, isDefault: true }],
             bundleItems: undefined,
             bundleSeparatePriceCents: undefined,
+            bundles: [{ id: managedBundle.id, title: managedBundle.title }],
         };
         TestBed.configureTestingModule({
             providers: [
@@ -278,5 +279,23 @@ describe('Bundle component navigation', () => {
         } finally {
             modal.dismissAll();
         }
+    });
+
+    it('links from the component card to a bundle without showing its hidden price or savings', async () => {
+        const harness = await RouterTestingHarness.create('/product/serum');
+        const page = harness.routeNativeElement!;
+        const promotion = page.querySelector('.bundle-memberships');
+        expect(promotion?.textContent).toContain('Входит в набор');
+        const link = promotion?.querySelector<HTMLAnchorElement>('a[href="/product/bundle"]');
+        expect(link?.textContent?.trim()).toBe(managedBundle.title);
+        expect(promotion?.textContent).not.toMatch(/412\.40|515\.40|103\.00|Выгода/);
+        if (!link) return;
+
+        await followLink(link);
+        harness.detectChanges();
+        expect(page.querySelector('h1')?.textContent?.trim()).toBe(managedBundle.fullTitle);
+        expect(page.querySelector('.price-block')?.textContent).toContain('Узнать цену');
+        expect(page.querySelector('.bundle-comparison')).toBeNull();
+        expect(page.querySelector('.bundle-memberships')).toBeNull();
     });
 });

@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgbModal, NgbOffcanvas, NgbOffcanvasRef } from '@ng-bootstrap/ng-bootstrap';
 import { Observable, of } from 'rxjs';
 import { IconsModule } from '../../base/icons/icons.module';
@@ -34,7 +34,7 @@ import { ProductModalComponent } from '../product-modal/product-modal.component'
 @Component({
     selector: 'app-products',
     providers: [],
-    imports: [CommonModule, FormsModule, PaginationComponent, ProductFilterComponent, ImageUrlPipe, IconsModule],
+    imports: [CommonModule, FormsModule, PaginationComponent, ProductFilterComponent, ImageUrlPipe, IconsModule, RouterLink],
     templateUrl: './products.component.html',
     styleUrl: './products.component.scss',
 })
@@ -45,6 +45,7 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
     @Input() categoryId: string | undefined;
     @Input() brandId: string | undefined;
     @Input() curatedProducts?: ProductModel[];
+    @Input() bundlesOnly = false;
     selectedProduct: ProductModel | null = null;
     itemsPerPage = 10;
     currentPage = 1;
@@ -91,7 +92,7 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     ngOnChanges(changes: SimpleChanges): void {
-        if (!changes['brandId'] && !changes['categoryId'] && !changes['curatedProducts']) return;
+        if (!changes['brandId'] && !changes['categoryId'] && !changes['curatedProducts'] && !changes['bundlesOnly']) return;
         this.filterOptions = {};
         if (this.categoryId) this.filterOptions.categoryId = [this.categoryId];
         if (this.brandId) this.filterOptions.brandId = [this.brandId];
@@ -180,6 +181,7 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
         this.productService
             .getAll({
                 ...this.filterOptions,
+                hasBundle: this.bundlesOnly || undefined,
                 page: this.currentPage,
                 limit: this.itemsPerPage,
                 sort: sortParam,
@@ -284,6 +286,13 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
             });
             activeModal.componentInstance.selectedProduct = product;
             activeModal.componentInstance.selectedVariantId = this.getSelectedVariantId(product);
+        }
+    }
+
+    openProductDetailsFromLink(event: MouseEvent, product: ProductModel): void {
+        if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+            event.preventDefault();
+            this.openProductDetails(product);
         }
     }
 

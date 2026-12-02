@@ -40,6 +40,7 @@ export interface ProductModel {
     isManagedBundle?: boolean;
     bundleItems?: BundleItem[];
     bundleSeparatePriceCents?: number;
+    bundles?: { id: string; title: string }[];
 
     isDeleted: boolean;
     createdAt: Date;

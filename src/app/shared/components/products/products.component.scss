@@ -12,6 +12,28 @@
         text-decoration: none;
     }
 }
+.catalog-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-block-start: 18px;
+
+    a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        border-bottom: 2px solid transparent;
+        color: var(--sf-ink);
+        font-size: 13px;
+        text-decoration: none;
+
+        &[aria-current='page'] {
+            border-bottom-color: var(--sf-rose);
+            color: var(--sf-rose);
+            font-weight: 600;
+        }
+    }
+}
 .catalog-layout {
     display: grid;
     grid-template-columns: 205px minmax(0, 1fr);
@@ -147,6 +169,7 @@
     border: 0;
     padding: 0;
     text-align: left;
+    text-decoration: none;
     background: none;
     font-size: 13px;
     line-height: 1.6;

@@ -175,6 +175,48 @@ h2,
     min-width: 0;
 }
 
+.bundle-preview {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    justify-content: stretch;
+    gap: 12px;
+    padding: 8px;
+
+    img {
+        object-fit: cover;
+        border-radius: 6px;
+    }
+
+    strong {
+        font-size: 14px;
+    }
+}
+
+.bundle-preview-body {
+    display: grid;
+    gap: 3px;
+}
+
+.bundle-preview-meta,
+.bundle-preview-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+}
+
+.bundle-preview-price {
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.bundle-preview-items small {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .btn {
     min-height: 36px;
     font-size: 13px;
