@@ -12,11 +12,12 @@ import { ToastService } from '../../services/toast.service';
 import { getBundleComparison } from '../../utils/bundle.utils';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
 import { getVariantPriceInfo, PriceInfo } from '../../utils/promotion.utils';
+import { BundleComparisonComponent } from '../bundle-items/bundle-comparison.component';
 import { BundleItemsComponent } from '../bundle-items/bundle-items.component';
 
 @Component({
     selector: 'app-product-modal',
-    imports: [CommonModule, IconsModule, ImageUrlPipe, BundleItemsComponent],
+    imports: [CommonModule, IconsModule, ImageUrlPipe, BundleItemsComponent, BundleComparisonComponent],
     templateUrl: './product-modal.component.html',
     styleUrl: './product-modal.component.scss',
     host: { '[class.storefront-presentation]': 'isStorefront' },

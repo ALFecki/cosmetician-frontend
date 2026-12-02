@@ -6,6 +6,7 @@ import { PromotionModel } from './promotion.model';
 
 export interface BundleItem {
     variantId?: string;
+    productId?: string;
     name: string;
     volume?: number;
     quantity: number;

@@ -15,7 +15,7 @@
         </div>
     }
 
-    @if (product) {
+    @if (!loading && !error && product) {
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
                 <li class="breadcrumb-item">
@@ -136,10 +136,7 @@
                                 </div>
                             </div>
                         }
-                        <app-bundle-items
-                            [items]="product.bundleItems"
-                            [comparison]="getBundleComparison(product, getSelectedVariant(), isPriceRevealed)"
-                        />
+                        <app-bundle-items [items]="product.bundleItems" />
                         <div class="characteristics-list">
                             <h6 class="mb-3">
                                 <i-bs name="list-check" class="me-2"></i-bs>
@@ -206,6 +203,9 @@
                                         {{ selectedPrice.originalPrice | number: '1.2-2' }}
                                         <span class="currency">р.</span>
                                     </div>
+                                }
+                                @if (getBundleComparison(product, getSelectedVariant(), isPriceRevealed); as comparison) {
+                                    <app-bundle-comparison [comparison]="comparison" />
                                 }
                             }
                             <div class="text-muted">

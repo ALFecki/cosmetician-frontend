@@ -9,6 +9,9 @@ import { AdminPanelSwitcherComponent } from './admin-panel-switcher.component';
 describe('Bundle administration', () => {
     const api = environment.server_url;
     const bundleUrl = api + '/admin/bundles';
+    const uploadUrl = api + '/upload/image';
+    const existingPhoto = '/images/4d10deac-bcdf-41d8-9d8b-25c1347aeb17.jpg';
+    const newPhoto = '/images/498feb89-eaea-4dd0-aba4-37505febdf95.png';
     const archived = {
         productId: 'old-set',
         title: 'Архивный набор',
@@ -58,6 +61,18 @@ describe('Bundle administration', () => {
         fixture.detectChanges();
     }
 
+    function selectPhoto(): void {
+        const input = root.querySelector<HTMLInputElement>('#bundle-photo');
+        expect(input).not.toBeNull();
+        if (!input) return;
+        const png = atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAen63NgAAAAASUVORK5CYII=');
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([Uint8Array.from(png, byte => byte.charCodeAt(0))], 'cover.png', { type: 'image/png' }));
+        input.files = transfer.files;
+        input.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+    }
+
     function search(query: string, product: { id: string; title: string }): void {
         enter('bundle-product-search', query);
         tick(300);
@@ -78,6 +93,7 @@ describe('Bundle administration', () => {
         fixture.detectChanges();
         expect(fixture.componentInstance.currentModel).toBe('bundles');
         expect(root.querySelector<HTMLInputElement>('#bundle-active')?.checked).toBeTrue();
+        expect(root.querySelector<HTMLInputElement>('#bundle-price-hidden')?.checked).toBeFalse();
         expect(root.querySelector('#bundle-product-search')).not.toBeNull();
     });
 
@@ -156,7 +172,7 @@ describe('Bundle administration', () => {
             { variantId: 'large', quantity: 2, isGift: false },
             { name: 'Пробник крема', quantity: 1, isGift: true },
         ];
-        const payload = { title: 'Утренний уход', priceCents: 7205, isActive: true, items };
+        const payload = { title: 'Утренний уход', priceCents: 7205, isActive: true, isPriceHidden: false, items };
         expect(save.request.body).toEqual(payload);
         save.flush('Ошибка проверки состава', { status: 400, statusText: 'Bad Request' });
         fixture.detectChanges();
@@ -182,6 +198,61 @@ describe('Bundle administration', () => {
         expect(button('Утренний уход').textContent).toContain('Позиций: 2');
     }));
 
+    it('uploads a bundle photo once and reuses the returned path if saving the bundle fails', () => {
+        const bundle = { ...archived, image: existingPhoto, isPriceHidden: true };
+        loadBundles([bundle]);
+        click(bundle.title);
+        const detail = bundleUrl + '/' + bundle.productId;
+        http.expectOne({ method: 'GET', url: detail }).flush({ status: 'success', data: bundle });
+        fixture.detectChanges();
+        expect(root.querySelector<HTMLImageElement>('.bundle-photo img')?.src).toBe(api + existingPhoto);
+        selectPhoto();
+        expect(root.querySelector<HTMLImageElement>('.bundle-photo img')?.src).toMatch(/^blob:/);
+        const hidePrice = root.querySelector<HTMLInputElement>('#bundle-price-hidden');
+        expect(hidePrice?.checked).toBeTrue();
+        hidePrice?.click();
+        fixture.detectChanges();
+        http.expectNone({ method: 'POST', url: uploadUrl });
+        click('Сохранить состав');
+        const upload = http.expectOne({ method: 'POST', url: uploadUrl });
+        expect((upload.request.body as FormData).get('file')).toEqual(jasmine.objectContaining({ name: 'cover.png', type: 'image/png' }));
+        expect(fixture.componentInstance.canLeave()).toBeFalse();
+        http.expectNone({ method: 'PUT', url: detail });
+        upload.flush({ status: 'success', data: { path: newPhoto } });
+        const save = http.expectOne({ method: 'PUT', url: detail });
+        const payload = { items: [{ variantId: 'old-variant', quantity: 1, isGift: false }], image: newPhoto, isPriceHidden: false };
+        expect(save.request.body).toEqual(payload);
+        save.flush('Ошибка проверки состава', { status: 400, statusText: 'Bad Request' });
+        fixture.detectChanges();
+        expect(root.querySelector<HTMLImageElement>('.bundle-photo img')?.src).toMatch(/^blob:/);
+        click('Сохранить состав');
+        http.expectNone({ method: 'POST', url: uploadUrl });
+        const retry = http.expectOne({ method: 'PUT', url: detail });
+        expect(retry.request.body).toEqual(payload);
+        retry.flush({ status: 'success', data: { ...bundle, image: newPhoto, isPriceHidden: false } });
+        fixture.detectChanges();
+        expect(root.querySelector<HTMLImageElement>('.bundle-photo img')?.src).toBe(api + newPhoto);
+        expect(fixture.componentInstance.canLeave()).toBeTrue();
+    });
+
+    it('keeps the existing image when a failed upload is cancelled', () => {
+        const bundle = { ...archived, image: existingPhoto };
+        const detail = bundleUrl + '/' + bundle.productId;
+        loadBundles([bundle]);
+        click(bundle.title);
+        http.expectOne({ method: 'GET', url: detail }).flush({ status: 'success', data: bundle });
+        fixture.detectChanges();
+        selectPhoto();
+        click('Сохранить состав');
+        http.expectOne({ method: 'POST', url: uploadUrl }).flush('ошибка', { status: 500, statusText: 'Error' });
+        fixture.detectChanges();
+        http.expectNone({ method: 'PUT', url: detail });
+        expect(root.querySelector('[role=alert]')?.textContent).toContain('Не удалось загрузить фото');
+        click('Отменить замену фото');
+        expect(root.querySelector<HTMLImageElement>('.bundle-photo img')?.src).toBe(api + existingPhoto);
+        expect(button('Сохранить состав').disabled).toBeTrue();
+    });
+
     it('updates visibility for a saved bundle and requires a paid catalogue variant', () => {
         const managed = { ...archived, productId: 'managed-set', title: 'Набор ухода', priceCents: 55, isActive: true };
         loadBundles([managed]);
@@ -195,6 +266,9 @@ describe('Bundle administration', () => {
         const gift = root.querySelector<HTMLInputElement>('.item-row input[type=checkbox]')!;
         gift.click();
         active.click();
+        const hidePrice = root.querySelector<HTMLInputElement>('#bundle-price-hidden');
+        expect(hidePrice).not.toBeNull();
+        hidePrice?.click();
         fixture.detectChanges();
         expect(button('Сохранить набор').disabled).toBeTrue();
         gift.click();
@@ -205,9 +279,10 @@ describe('Bundle administration', () => {
             title: 'Набор ухода',
             priceCents: 55,
             isActive: false,
+            isPriceHidden: true,
             items: [{ variantId: 'old-variant', quantity: 1, isGift: false }],
         });
-        save.flush({ status: 'success', data: { ...managed, isActive: false } });
+        save.flush({ status: 'success', data: { ...managed, isActive: false, isPriceHidden: true } });
         fixture.detectChanges();
         click('К списку наборов');
         expect(button('Набор ухода').textContent).toContain('Скрыт с витрины');

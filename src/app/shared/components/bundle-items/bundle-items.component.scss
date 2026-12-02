@@ -28,10 +28,20 @@
     color: var(--sf-muted, var(--order-muted, #6c625b));
 }
 
-.bundle-gift,
-.bundle-savings {
+.bundle-link,
+.bundle-gift {
     color: var(--sf-rose, var(--order-accent, #8e4659));
     font-weight: 600;
+}
+
+.bundle-link {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+
+    &:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
+    }
 }
 
 .bundle-gift {
@@ -41,27 +51,4 @@
     border-radius: 0.25em;
     font-size: 0.8em;
     white-space: nowrap;
-}
-
-.bundle-comparison {
-    margin: 0.6rem 0 0;
-    padding-block-start: 0.45rem;
-    border-block-start: 1px solid var(--sf-line, #e9e3dd);
-    font-variant-numeric: tabular-nums;
-
-    div {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        gap: 0 0.45rem;
-    }
-
-    dt {
-        font-weight: inherit;
-    }
-
-    dd {
-        margin: 0;
-        white-space: nowrap;
-    }
 }

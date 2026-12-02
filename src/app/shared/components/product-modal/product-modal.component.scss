@@ -101,6 +101,15 @@
             backdrop-filter: blur(10px);
             border: 1px solid rgba(255, 214, 224, 0.3);
 
+            &.modal-bundle-price {
+                flex-wrap: wrap;
+                row-gap: 0;
+
+                app-bundle-comparison {
+                    flex-basis: 100%;
+                }
+            }
+
             @media (max-width: 576px) {
                 align-self: stretch;
                 justify-content: space-between;

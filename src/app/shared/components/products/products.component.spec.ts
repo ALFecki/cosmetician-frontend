@@ -207,7 +207,7 @@ describe('Rendered catalog filters and quick view', () => {
         expect(card.textContent).not.toContain('Выгода');
     });
 
-    it('shows a managed bundle without a choice of volumes', () => {
+    it('reveals a managed bundle price and savings without a choice of volumes', () => {
         const dates = { createdAt: new Date('2026-01-01'), updatedAt: new Date('2026-01-01') };
         const product = {
             id: 'bundle',
@@ -226,9 +226,12 @@ describe('Rendered catalog filters and quick view', () => {
             promotions: [],
             promoCodes: [],
             isManagedBundle: true,
+            isPriceHidden: true,
+            bundleItems: [{ productId: 'cream', variantId: 'cream-variant', name: 'Крем', volume: 30, quantity: 2, isGift: false }],
+            bundleSeparatePriceCents: 51540,
             isDeleted: false,
             variants: [
-                { id: 'offer', productId: 'bundle', price: 45, costPrice: 20, volume: 0, isDefault: true, isDeleted: false, ...dates },
+                { id: 'offer', productId: 'bundle', price: 412.4, costPrice: 20, volume: 0, isDefault: true, isDeleted: false, ...dates },
             ],
             ...dates,
         };
@@ -237,7 +240,13 @@ describe('Rendered catalog filters and quick view', () => {
         const card: HTMLElement = fixture.nativeElement.querySelector('.product-card');
 
         expect(card.querySelector('.product-type')?.textContent).toBe('Набор');
-        expect(card.querySelector('.price')?.textContent).toContain('45.00');
+        expect(card.textContent).not.toMatch(/412\.40|103\.00|Выгода/);
+        const reveal = card.querySelector<HTMLButtonElement>('.reveal-price');
+        expect(reveal?.textContent).toContain('Узнать цену');
+        reveal?.click();
+        fixture.detectChanges();
+        expect(card.querySelector('.price')?.textContent).toContain('412.40');
+        expect(card.textContent).toContain('Выгода 103.00 BYN');
         expect(card.querySelector('.variant')).toBeNull();
     });
 });

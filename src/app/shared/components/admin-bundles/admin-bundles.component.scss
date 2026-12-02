@@ -67,6 +67,26 @@ h2,
     }
 }
 
+.bundle-photo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 16px;
+
+    img {
+        object-fit: contain;
+        border: 1px solid var(--admin-line);
+        border-radius: 6px;
+    }
+
+    > div {
+        flex: 1 1 16rem;
+        min-width: 0;
+        max-width: 27rem;
+    }
+}
+
 .product-search {
     display: grid;
     gap: 6px;
