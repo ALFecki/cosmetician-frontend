@@ -3,27 +3,6 @@
 }
 <h1>{{ target?.title || 'Наборы' }}</h1>
 
-<details class="surface guide">
-    <summary>Как создать набор</summary>
-    <ol>
-        <li>
-            В разделе «Товары» создайте карточку набора или используйте существующую. Во вкладке «Цены и объёмы» задайте цену покупки и её
-            видимость.
-        </li>
-        <li>Найдите карточку здесь, добавьте товары с нужными объёмами и укажите количество каждой позиции.</li>
-        <li>Отметьте бесплатные позиции как «Подарок». Пробник без карточки добавьте вручную. Нажмите «Сохранить состав».</li>
-    </ol>
-    <p>
-        <strong>Пример.</strong> Пенка 100 мл за 35 BYN, крем 50 мл за 45 BYN и пробник в подарок. Если набор стоит 72 BYN, покупатель
-        увидит «По отдельности 80 BYN» и «Выгода 8 BYN».
-    </p>
-    <p class="muted">
-        Сравнение учитывает количество и актуальные цены со скидками. Оно появляется, если все основные позиции выбраны из каталога,
-        доступны с открытой ценой и набор стоит дешевле. Если цена самого набора скрыта, покупатель увидит сравнение после нажатия «Узнать
-        цену».
-    </p>
-</details>
-
 @if (target) {
     @if (loadingDetail) {
         <p role="status">Загружаем состав…</p>
@@ -34,9 +13,25 @@
         </div>
     } @else {
         <fieldset class="surface editor" [disabled]="saving">
+            <legend>Шаг 2. Добавьте товары и подарки</legend>
+            @if (canAdd) {
+                <ng-container *ngTemplateOutlet="searchProducts"></ng-container>
+            } @else if (items.length >= maxItems) {
+                <p class="step-hint">В наборе уже {{ maxItems }} позиций. Чтобы добавить новую, уберите одну из списка ниже.</p>
+            }
+            <div class="actions">
+                <button type="button" class="btn btn-light" [disabled]="!canAdd" (click)="addManual()">Добавить подарок вручную</button>
+                <span class="muted">Например, пробник или упаковку без карточки в каталоге.</span>
+            </div>
+        </fieldset>
+
+        <fieldset class="surface editor" [disabled]="saving">
             <legend>
-                Состав набора <small class="muted">{{ items.length }} из {{ maxItems }}</small>
+                Шаг 3. Проверьте и сохраните состав <small class="muted">{{ items.length }} из {{ maxItems }}</small>
             </legend>
+            <p class="step-hint">
+                Укажите количество на один набор. Отметьте «Подарок» у бесплатных позиций. Они не входят в расчёт выгоды.
+            </p>
             @if (items.length) {
                 <ol class="item-list">
                     @for (item of items; track $index; let index = $index) {
@@ -110,13 +105,9 @@
                     }
                 </ol>
             } @else {
-                <p class="muted">Добавьте товары или позиции вручную.</p>
-            }
-            @if (canAdd) {
-                <ng-container *ngTemplateOutlet="searchProducts"></ng-container>
+                <p class="muted">Добавленные товары и подарки появятся здесь.</p>
             }
             <div class="actions">
-                <button type="button" class="btn btn-light" [disabled]="!canAdd" (click)="addManual()">Добавить позицию вручную</button>
                 <button type="button" class="btn btn-primary" [disabled]="!canSave" (click)="save()">Сохранить состав</button>
                 @if (saving) {
                     <span class="muted" role="status">Сохранение…</span>
@@ -131,9 +122,13 @@
         </fieldset>
     }
 } @else {
-    <fieldset class="surface editor" [disabled]="loadingList">
+    <section class="surface editor" aria-labelledby="bundle-start">
+        <h2 id="bundle-start">Шаг 1. Выберите карточку набора</h2>
+        <p class="step-hint">Эту карточку увидит покупатель. В ней задаётся цена за весь набор.</p>
+        <button type="button" class="btn btn-primary create-card" (click)="createCard.emit()">Создать карточку товара</button>
         <ng-container *ngTemplateOutlet="searchProducts"></ng-container>
-    </fieldset>
+    </section>
+    <h2>Сохранённые наборы</h2>
     @if (loadingList) {
         <p role="status">Загружаем наборы…</p>
     } @else if (listError) {
@@ -160,13 +155,13 @@
 
 <ng-template #searchProducts>
     <div class="product-search">
-        <label for="bundle-product-search">{{ target ? 'Добавить товар в состав' : 'Найти карточку для набора' }}</label>
+        <label for="bundle-product-search">{{ target ? 'Найти товар для состава' : 'Или найти готовую карточку' }}</label>
         <input
             id="bundle-product-search"
             class="form-control"
             type="search"
             maxlength="120"
-            placeholder="Название или бренд"
+            [placeholder]="target ? 'Например, пенка для умывания' : 'Например, Утренний уход'"
             [formControl]="search"
         />
         @if (searchError) {
@@ -177,7 +172,7 @@
             <p class="muted" role="status">Загружаем варианты…</p>
         } @else if (variants.length) {
             <div class="actions">
-                <strong>{{ variantProductName }}</strong>
+                <strong>Выберите объём — {{ variantProductName }}</strong>
                 @for (variant of variants; track variant.id) {
                     <button
                         type="button"
@@ -186,7 +181,7 @@
                         [attr.aria-label]="'Добавить ' + variant.volume + ' мл'"
                         (click)="addVariant(variant)"
                     >
-                        {{ variant.volume }} мл
+                        Добавить {{ variant.volume }} мл
                     </button>
                 }
             </div>

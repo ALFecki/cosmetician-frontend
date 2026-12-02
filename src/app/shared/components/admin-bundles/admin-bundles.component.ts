@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, input, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Subscription, catchError, distinctUntilChanged, map, of, switchMap, timer } from 'rxjs';
@@ -8,6 +8,8 @@ import { BundleItem, ProductVariantModel } from '../../models/product.model';
 import { AdminBundle, AdminBundleService } from '../../services/admin-bundle.service';
 import { AdminPromotionService, PromotionProduct } from '../../services/admin-promotion.service';
 import { ProductService } from '../../services/product.service';
+
+export type BundleCard = Pick<AdminBundle, 'productId' | 'title'>;
 
 @Component({
     selector: 'app-admin-bundles',
@@ -20,11 +22,13 @@ export class AdminBundlesComponent implements OnInit {
     private readonly productSearchApi = inject(AdminPromotionService);
     private readonly productApi = inject(ProductService);
     private readonly destroyRef = inject(DestroyRef);
+    readonly startingCard = input<BundleCard | null>(null);
+    readonly createCard = output<void>();
     readonly search = new FormControl('', { nonNullable: true });
     readonly maxItems = 30;
 
     bundles: AdminBundle[] = [];
-    target: Pick<AdminBundle, 'productId' | 'title'> | null = null;
+    target: BundleCard | null = null;
     items: BundleItem[] | null = null;
     matches: PromotionProduct[] | null = [];
     variantProductName = '';
@@ -64,6 +68,8 @@ export class AdminBundlesComponent implements OnInit {
             )
             .subscribe(matches => (this.matches = matches));
         this.loadList();
+        const card = this.startingCard();
+        if (card) this.open(card);
     }
 
     get hasPendingChanges(): boolean {
@@ -81,6 +87,7 @@ export class AdminBundlesComponent implements OnInit {
     get canSave(): boolean {
         return (
             this.dirty &&
+            !this.loadingList &&
             !this.saving &&
             !!this.items?.every(item => this.validQuantity(item.quantity) && (!!item.variantId || this.validName(item.name)))
         );
@@ -113,7 +120,7 @@ export class AdminBundlesComponent implements OnInit {
             });
     }
 
-    open(target: Pick<AdminBundle, 'productId' | 'title'>): void {
+    open(target: BundleCard): void {
         this.search.reset();
         this.target = target;
         this.loadDetail();

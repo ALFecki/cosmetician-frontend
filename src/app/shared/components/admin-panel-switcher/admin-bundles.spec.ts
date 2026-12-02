@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { NgbModalConfig } from '@ng-bootstrap/ng-bootstrap';
 import { environment } from '../../../../environments/environment';
 import { AdminPanelSwitcherComponent } from './admin-panel-switcher.component';
 
@@ -22,6 +24,7 @@ describe('Bundle administration', () => {
             imports: [AdminPanelSwitcherComponent],
             providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
         });
+        TestBed.inject(NgbModalConfig).animation = false;
         fixture = TestBed.createComponent(AdminPanelSwitcherComponent);
         http = TestBed.inject(HttpTestingController);
         root = fixture.nativeElement;
@@ -67,6 +70,58 @@ describe('Bundle administration', () => {
         });
         fixture.detectChanges();
     }
+
+    it('guides a new card from the bundles section through its price to the selected composition', fakeAsync(() => {
+        loadBundles([]);
+        const admin = fixture.componentInstance;
+        spyOn(admin, 'loadData');
+        click('Создать карточку товара');
+        expect(root.textContent).toContain('Шаг 1. Карточка и цена');
+        admin.itemForm.patchValue({
+            title: 'Утренний уход',
+            description: 'Пенка и крем',
+            brandId: 'brand',
+            productTypeId: 'type',
+            categoryIds: ['category'],
+        });
+        click('Сохранить товар');
+        const card = { id: 'new-set', title: 'Утренний уход', variants: [] };
+        http.expectOne({ method: 'POST', url: api + '/product' }).flush({ status: 'success', data: card });
+        http.expectOne({ method: 'GET', url: api + '/product/new-set' }).flush({ status: 'success', data: card });
+        tick();
+        fixture.detectChanges();
+        expect(root.querySelector('nav[aria-label="Разделы карточки товара"] [aria-current]')?.textContent?.trim()).toBe('Цены и объёмы');
+        expect(button('Перейти к составу набора').disabled).toBeTrue();
+
+        click('Добавить цену набора');
+        TestBed.inject(ApplicationRef).tick();
+        const modal = document.body.querySelector('ngb-modal-window')!;
+        expect(modal.textContent).toContain('Цена набора');
+        admin.variantForm.patchValue({ volume: 100, price: 72, costPrice: 42 });
+        TestBed.inject(ApplicationRef).tick();
+        const savePrice = Array.from(modal.querySelectorAll('button')).find(
+            control => control.textContent?.trim() === 'Сохранить цену набора',
+        )!;
+        savePrice.click();
+        http.expectOne({ method: 'POST', url: api + '/product_variant' }).flush({
+            status: 'success',
+            data: { id: 'set-variant', productId: card.id, volume: 100, price: 72, costPrice: 42 },
+        });
+        http.expectNone({ method: 'GET', url: api + '/product/new-set' });
+        tick();
+        fixture.detectChanges();
+        expect(document.body.querySelector('ngb-modal-window')).toBeNull();
+        click('Перейти к составу набора');
+        loadBundles([]);
+        http.expectOne({ method: 'GET', url: bundleUrl + '/new-set' }).flush({
+            status: 'success',
+            data: { productId: card.id, title: card.title, items: [] },
+        });
+        fixture.detectChanges();
+        expect(root.querySelector('h1')?.textContent).toContain('Утренний уход');
+        expect(root.textContent).toContain('Шаг 2. Добавьте товары и подарки');
+        expect(root.querySelector('label[for=bundle-product-search]')?.textContent).toContain('Найти товар для состава');
+    }));
 
     it('can open an archived bundle and clear its composition after a failed detail load', () => {
         loadBundles();
@@ -125,7 +180,7 @@ describe('Bundle administration', () => {
         click('Добавить 100 мл');
         expect(root.textContent).not.toContain('200 мл');
         enter('bundle-quantity-0', '2');
-        click('Добавить позицию вручную');
+        click('Добавить подарок вручную');
         enter('bundle-name-1', '  Пробник крема  ');
         enter('bundle-quantity-1', '2.5');
         expect(button('Сохранить состав').disabled).toBeTrue();
@@ -155,7 +210,7 @@ describe('Bundle administration', () => {
         fixture.detectChanges();
         expect(root.querySelector('[role=status]')?.textContent).toContain('Состав сохранён');
         expect(fixture.componentInstance.canLeave()).toBeTrue();
-        click('Добавить позицию вручную');
+        click('Добавить подарок вручную');
         spyOn(window, 'confirm').and.returnValue(true);
         click('К списку наборов');
         expect(button('Утренний уход').textContent).toContain('Позиций: 2');
