@@ -38,8 +38,33 @@ h2,
     font-size: 14px;
 }
 
-.create-card {
+.create-bundle {
     margin-bottom: 14px;
+}
+
+.bundle-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+
+    .item-name {
+        align-self: start;
+    }
+}
+
+.bundle-price {
+    flex: 1 1 12rem;
+}
+
+.bundle-visibility {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+
+    .form-check-input {
+        margin: 0;
+    }
 }
 
 .product-search {

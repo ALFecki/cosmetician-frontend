@@ -80,7 +80,9 @@
                                                     <button type="button" class="order-product-link" (click)="openProduct(item.product)">
                                                         {{ item.product.title }}
                                                     </button>
-                                                    @if (item.variant.volume) {
+                                                    @if (item.product.isManagedBundle) {
+                                                        <span>Набор</span>
+                                                    } @else if (item.variant.volume) {
                                                         <span>{{ item.variant.volume }} мл</span>
                                                     }
                                                     <app-bundle-items [items]="item.bundleItems" heading="Состав одного набора" />

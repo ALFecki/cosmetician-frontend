@@ -154,8 +154,12 @@
                                                                 {{ item.product.title || 'Товар' }}
                                                             </a>
                                                             <div class="product-variant">
-                                                                <i class="bi bi-droplet me-1"></i>
-                                                                {{ item.variant.volume || '-' }} мл
+                                                                @if (item.product.isManagedBundle) {
+                                                                    Набор
+                                                                } @else {
+                                                                    <i class="bi bi-droplet me-1"></i>
+                                                                    {{ item.variant.volume || '-' }} мл
+                                                                }
                                                             </div>
                                                             <app-bundle-items [items]="item.bundleItems" heading="Состав одного набора" />
                                                         </div>

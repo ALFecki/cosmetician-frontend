@@ -56,7 +56,9 @@
                                             >
                                                 {{ item.product.title }}
                                             </a>
-                                            <div class="item-volume">{{ item.variant.volume || '-' }} мл</div>
+                                            <div class="item-volume">
+                                                {{ item.product.isManagedBundle ? 'Набор' : (item.variant.volume || '-') + ' мл' }}
+                                            </div>
                                             @let priceInfo = getItemPriceInfo(item);
                                             @if (priceInfo.hasDiscount) {
                                                 <div class="item-price-with-discount">

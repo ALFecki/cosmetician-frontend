@@ -49,7 +49,12 @@ const bundle: ProductModel = {
 };
 
 describe('Rendered product bundles', () => {
+    let routeProduct: ProductModel;
+    let addProductToCart: jasmine.Spy;
+
     beforeEach(() => {
+        routeProduct = bundle;
+        addProductToCart = jasmine.createSpy('addProductToCart').and.resolveTo();
         TestBed.configureTestingModule({
             imports: [ProductCardComponent, ProductModalComponent],
             providers: [
@@ -58,12 +63,12 @@ describe('Rendered product bundles', () => {
                 {
                     provide: ProductService,
                     useValue: {
-                        getById: () => of({ data: { ...bundle } }),
+                        getById: () => of({ data: { ...routeProduct } }),
                         getAll: () => of({ data: [], length: 0 }),
                     },
                 },
-                { provide: AuthService, useValue: {} },
-                { provide: CartService, useValue: { addingVariantId: () => null } },
+                { provide: AuthService, useValue: { phoneCheckoutEnabled: true } },
+                { provide: CartService, useValue: { addingVariantId: () => null, addProductToCart } },
                 { provide: LoginModalService, useValue: {} },
             ],
         });
@@ -73,11 +78,12 @@ describe('Rendered product bundles', () => {
         ['full route', '.variant-btn-detail'],
         ['quick view', '.variant-btn'],
     ] as const) {
-        function render(): ComponentFixture<ProductCardComponent | ProductModalComponent> {
+        function render(product = bundle): ComponentFixture<ProductCardComponent | ProductModalComponent> {
+            routeProduct = product;
             if (view === 'full route') return TestBed.createComponent(ProductCardComponent);
             const fixture = TestBed.createComponent(ProductModalComponent);
-            fixture.componentInstance.selectedProduct = bundle;
-            fixture.componentInstance.selectedVariantId = 'small';
+            fixture.componentInstance.selectedProduct = product;
+            fixture.componentInstance.selectedVariantId = product.variants[0].id;
             return fixture;
         }
 
@@ -109,6 +115,34 @@ describe('Rendered product bundles', () => {
             variants[2].click();
             fixture.detectChanges();
             expect(page.textContent).not.toContain('По отдельности');
+        });
+
+        it(`labels a managed bundle in the ${view} without a product volume`, () => {
+            const managedBundle = {
+                ...bundle,
+                isManagedBundle: true,
+                isPriceHidden: false,
+                brand: { ...bundle.brand, title: 'SkViDerm' },
+                productType: { ...bundle.productType, title: 'Набор' },
+                variants: [{ ...bundle.variants[0], id: 'offer', volume: 0 }],
+            };
+            const fixture = render(managedBundle);
+            if (fixture.componentInstance instanceof ProductModalComponent) fixture.componentInstance.selectedVariantId = null;
+            fixture.detectChanges();
+            const page: HTMLElement = fixture.nativeElement;
+            const offer = page.querySelector(view === 'full route' ? '.price-block' : '.product-details-side');
+
+            expect(offer?.textContent).toContain('1 набор');
+            expect(page.textContent).not.toMatch(/\b0\s*мл/);
+            expect(page.querySelector('a[href^="/brand/"]')).toBeNull();
+            expect(page.textContent).not.toMatch(/Нет информации о составе|Информация о составе будет добавлена позже/);
+            expect(page.querySelector('app-bundle-items')?.textContent).toContain('30 мл');
+            expect(page.querySelector('.bundle-comparison')?.textContent).toMatch(/Выгода\s*12\.00 р\./);
+
+            Array.from(page.querySelectorAll<HTMLButtonElement>('button'))
+                .find(button => /в корзину/i.test(button.textContent ?? ''))
+                ?.click();
+            expect(addProductToCart).toHaveBeenCalledOnceWith('offer');
         });
     }
 });

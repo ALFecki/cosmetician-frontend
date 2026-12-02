@@ -47,7 +47,9 @@
                                     <a [routerLink]="['/product', item.product.id]" class="item-title-modal" (click)="activeModal.close()">
                                         {{ item.product.title }}
                                     </a>
-                                    <div class="item-volume-modal">{{ item.variant.volume || '-' }} мл</div>
+                                    <div class="item-volume-modal">
+                                        {{ item.product.isManagedBundle ? 'Набор' : (item.variant.volume || '-') + ' мл' }}
+                                    </div>
                                     @let priceInfo = getItemPriceInfo(item);
                                     @if (priceInfo.hasDiscount) {
                                         <div class="item-price-with-discount-modal">

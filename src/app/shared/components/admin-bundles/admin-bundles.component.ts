@@ -1,6 +1,5 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, inject, input, output } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Subscription, catchError, distinctUntilChanged, map, of, switchMap, timer } from 'rxjs';
@@ -9,11 +8,9 @@ import { AdminBundle, AdminBundleService } from '../../services/admin-bundle.ser
 import { AdminPromotionService, PromotionProduct } from '../../services/admin-promotion.service';
 import { ProductService } from '../../services/product.service';
 
-export type BundleCard = Pick<AdminBundle, 'productId' | 'title'>;
-
 @Component({
     selector: 'app-admin-bundles',
-    imports: [NgTemplateOutlet, ReactiveFormsModule],
+    imports: [ReactiveFormsModule],
     templateUrl: './admin-bundles.component.html',
     styleUrl: './admin-bundles.component.scss',
 })
@@ -22,13 +19,12 @@ export class AdminBundlesComponent implements OnInit {
     private readonly productSearchApi = inject(AdminPromotionService);
     private readonly productApi = inject(ProductService);
     private readonly destroyRef = inject(DestroyRef);
-    readonly startingCard = input<BundleCard | null>(null);
-    readonly createCard = output<void>();
     readonly search = new FormControl('', { nonNullable: true });
     readonly maxItems = 30;
 
     bundles: AdminBundle[] = [];
-    target: BundleCard | null = null;
+    target: Pick<AdminBundle, 'productId' | 'title'> | null = null;
+    details: { title: string; price: string; isActive: boolean } | null = null;
     items: BundleItem[] | null = null;
     matches: PromotionProduct[] | null = [];
     variantProductName = '';
@@ -68,8 +64,6 @@ export class AdminBundlesComponent implements OnInit {
             )
             .subscribe(matches => (this.matches = matches));
         this.loadList();
-        const card = this.startingCard();
-        if (card) this.open(card);
     }
 
     get hasPendingChanges(): boolean {
@@ -89,8 +83,20 @@ export class AdminBundlesComponent implements OnInit {
             this.dirty &&
             !this.loadingList &&
             !this.saving &&
-            !!this.items?.every(item => this.validQuantity(item.quantity) && (!!item.variantId || this.validName(item.name)))
+            !!this.items?.every(item => this.validQuantity(item.quantity) && (!!item.variantId || this.validName(item.name))) &&
+            (!this.details || (this.validName(this.details.title) && this.priceCents > 0 && this.hasPaidItem))
         );
+    }
+
+    get priceCents(): number {
+        const price = this.details?.price.trim() ?? '';
+        if (!/^\d+(?:[.,]\d{1,2})?$/.test(price)) return 0;
+        const cents = Math.round(Number(price.replace(',', '.')) * 100);
+        return cents <= 100_000_000 ? cents : 0;
+    }
+
+    get hasPaidItem(): boolean {
+        return this.items?.some(item => !!item.variantId && !item.isGift) ?? false;
     }
 
     validQuantity(quantity: number): boolean {
@@ -120,7 +126,13 @@ export class AdminBundlesComponent implements OnInit {
             });
     }
 
-    open(target: BundleCard): void {
+    create(): void {
+        this.target = { productId: crypto.randomUUID(), title: '' };
+        this.details = { title: '', price: '', isActive: true };
+        this.items = [];
+    }
+
+    open(target: AdminBundle): void {
         this.search.reset();
         this.target = target;
         this.loadDetail();
@@ -134,12 +146,24 @@ export class AdminBundlesComponent implements OnInit {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: bundle => {
-                    this.target = bundle;
-                    this.items = bundle.items.map(item => ({ ...item }));
+                    this.showBundle(bundle);
                     this.loadingDetail = false;
                 },
                 error: () => (this.loadingDetail = false),
             });
+    }
+
+    private showBundle(bundle: AdminBundle): void {
+        this.target = bundle;
+        this.items = bundle.items.map(item => ({ ...item }));
+        this.details =
+            bundle.priceCents === undefined
+                ? null
+                : {
+                      title: bundle.title,
+                      price: (bundle.priceCents / 100).toFixed(2),
+                      isActive: bundle.isActive ?? true,
+                  };
     }
 
     close(): void {
@@ -147,6 +171,7 @@ export class AdminBundlesComponent implements OnInit {
         this.clearVariants();
         this.search.reset();
         this.target = null;
+        this.details = null;
         this.items = null;
         this.dirty = false;
         this.saved = false;
@@ -163,10 +188,6 @@ export class AdminBundlesComponent implements OnInit {
     }
 
     choose(product: PromotionProduct): void {
-        if (!this.target) {
-            this.open({ productId: product.id, title: this.productTitle(product) });
-            return;
-        }
         if (!this.canAdd || !this.canUseComponent(product.id)) return;
         this.clearVariants();
         this.loadingVariants = true;
@@ -176,7 +197,7 @@ export class AdminBundlesComponent implements OnInit {
             .subscribe({
                 next: ({ data }) => {
                     this.loadingVariants = false;
-                    if (data.bundleItems?.length) {
+                    if (data.isManagedBundle || data.bundleItems?.length) {
                         this.variantMessage = 'Выберите отдельный товар для состава.';
                         return;
                     }
@@ -230,9 +251,12 @@ export class AdminBundlesComponent implements OnInit {
 
     save(): void {
         if (!this.canSave || !this.target || !this.items) return;
-        const input = this.items.map(({ variantId, name, quantity, isGift }) =>
+        const items = this.items.map(({ variantId, name, quantity, isGift }) =>
             variantId ? { variantId, quantity, isGift } : { name: name.trim(), quantity, isGift },
         );
+        const input = this.details
+            ? { title: this.details.title.trim(), priceCents: this.priceCents, isActive: this.details.isActive, items }
+            : { items };
         this.clearVariants();
         this.search.reset();
         this.saving = true;
@@ -250,8 +274,7 @@ export class AdminBundlesComponent implements OnInit {
                     } else {
                         this.bundles = [bundle, ...this.bundles];
                     }
-                    this.target = bundle;
-                    this.items = bundle.items.map(item => ({ ...item }));
+                    this.showBundle(bundle);
                     this.dirty = false;
                     this.saving = false;
                     this.saved = true;
@@ -260,7 +283,7 @@ export class AdminBundlesComponent implements OnInit {
                     this.saving = false;
                     const message =
                         (error.status === 400 || error.status === 409) && typeof error.error === 'string' ? error.error.trim() : '';
-                    this.saveError = message || 'Не удалось сохранить состав набора. Попробуйте ещё раз.';
+                    this.saveError = message || 'Не удалось сохранить набор. Попробуйте ещё раз.';
                 },
             });
     }

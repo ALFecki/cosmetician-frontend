@@ -51,8 +51,10 @@ export class ProductModalComponent implements OnDestroy {
     async addToCart(product: ProductModel | null) {
         if (product) {
             if (this.authService.phoneCheckoutEnabled || this.authService.isLoggedIn()) {
-                if (this.selectedVariantId) {
-                    await this.cartService.addProductToCart(this.getSelectedVariant()!.id);
+                const variant = this.getSelectedVariant();
+                const canAdd = product.isManagedBundle ? !product.isDeleted && !variant?.isDeleted : Boolean(this.selectedVariantId);
+                if (variant && canAdd) {
+                    await this.cartService.addProductToCart(variant.id);
                 } else {
                     this.toastService.show('Пожалуйста, выберите вариант продукта перед добавлением в корзину.', 'error');
                     return;

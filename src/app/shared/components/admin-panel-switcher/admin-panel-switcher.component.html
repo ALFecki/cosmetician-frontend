@@ -59,29 +59,6 @@
                         </button>
                     </div>
                 </div>
-                @if (creatingBundleCard) {
-                    <section class="alert alert-light border" aria-labelledby="bundle-card-step">
-                        <h2 class="h6" id="bundle-card-step">Шаг 1. Карточка и цена набора</h2>
-                        @if (!isEditMode) {
-                            <p class="mb-0">Заполните карточку и нажмите «Сохранить товар». Затем откроется вкладка «Цены и объёмы».</p>
-                        } @else if (!activeVariants(editingItem).length) {
-                            <p class="mb-2">
-                                Во вкладке «Цены и объёмы» нажмите «Добавить цену набора». Укажите цену, по которой будет продаваться весь
-                                набор.
-                            </p>
-                        }
-                        @if (isEditMode) {
-                            <button
-                                type="button"
-                                class="btn btn-primary"
-                                (click)="continueBundleSetup()"
-                                [disabled]="!activeVariants(editingItem).length || saving || savingVariant || deletingVariant"
-                            >
-                                Перейти к составу набора
-                            </button>
-                        }
-                    </section>
-                }
                 @if (error) {
                     <div class="alert alert-danger" role="alert">{{ error }}</div>
                 }
@@ -169,7 +146,7 @@
             } @else if (currentModel === 'collections') {
                 <app-admin-collections></app-admin-collections>
             } @else if (currentModel === 'bundles') {
-                <app-admin-bundles [startingCard]="bundleCard" (createCard)="createBundleCard()"></app-admin-bundles>
+                <app-admin-bundles></app-admin-bundles>
             } @else if (currentModel === 'banners') {
                 <app-admin-banners></app-admin-banners>
             } @else {
@@ -705,7 +682,7 @@
                                 (click)="openVariantModal()"
                                 [disabled]="!isEditMode"
                             >
-                                <i-bs name="plus"></i-bs> {{ creatingBundleCard ? 'Добавить цену набора' : 'Добавить вариант' }}
+                                <i-bs name="plus"></i-bs> Добавить вариант
                             </button>
                             <div class="text-muted small mt-2">
                                 <i-bs name="info-circle" class="me-1"></i-bs>
@@ -845,12 +822,12 @@
     <div class="modal-header">
         <h5 class="modal-title">
             <i-bs name="plus-circle" class="me-2"></i-bs>
-            {{ creatingBundleCard ? 'Цена набора' : 'Добавить вариант продукта' }}
+            Добавить вариант продукта
         </h5>
         <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
     </div>
     <div class="modal-body">
-        <form [formGroup]="variantForm" (ngSubmit)="saveVariant(modal)">
+        <form [formGroup]="variantForm" (ngSubmit)="saveVariant()">
             <fieldset [disabled]="savingVariant">
                 <div class="mb-3">
                     <label for="variantVolume" class="form-label">
@@ -930,14 +907,10 @@
                     }
                 </div>
 
-                @if (creatingBundleCard) {
-                    <p class="mb-0">Укажите объём, себестоимость и цену продажи всего набора.</p>
-                } @else {
-                    <div class="alert alert-info">
-                        <i-bs name="info-circle" class="me-2"></i-bs>
-                        <strong>Примечание:</strong> Вариант будет добавлен и форма останется открытой для добавления следующих вариантов.
-                    </div>
-                }
+                <div class="alert alert-info">
+                    <i-bs name="info-circle" class="me-2"></i-bs>
+                    <strong>Примечание:</strong> Вариант будет добавлен и форма останется открытой для добавления следующих вариантов.
+                </div>
             </fieldset>
         </form>
     </div>
@@ -946,14 +919,14 @@
             <i-bs name="x-circle" class="me-1"></i-bs>
             Закрыть
         </button>
-        <button type="button" class="btn btn-primary" (click)="saveVariant(modal)" [disabled]="variantForm.invalid || savingVariant">
+        <button type="button" class="btn btn-primary" (click)="saveVariant()" [disabled]="variantForm.invalid || savingVariant">
             @if (savingVariant) {
                 <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
             }
             @if (!savingVariant) {
                 <i-bs name="check-lg" class="me-1"></i-bs>
             }
-            {{ creatingBundleCard ? 'Сохранить цену набора' : 'Создать вариант' }}
+            Создать вариант
         </button>
     </div>
 </ng-template>

@@ -36,6 +36,7 @@ export interface ProductModel {
     variants: ProductVariantModel[];
 
     isPriceHidden?: boolean;
+    isManagedBundle?: boolean;
     bundleItems?: BundleItem[];
     bundleSeparatePriceCents?: number;
 

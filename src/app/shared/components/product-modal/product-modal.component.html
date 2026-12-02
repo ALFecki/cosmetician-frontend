@@ -33,7 +33,7 @@
         <img [src]="selectedProduct?.image | imageUrl" class="modal-product-image" [alt]="selectedProduct?.title" />
 
         <div class="product-details-side">
-            @if (selectedProduct?.variants && selectedProduct!.variants.length > 1) {
+            @if (!selectedProduct?.isManagedBundle && selectedProduct?.variants && selectedProduct!.variants.length > 1) {
                 <div class="variant-selection">
                     <h6><i-bs name="droplet" class="me-2"></i-bs>Выберите объем</h6>
                     <div class="variant-buttons">
@@ -66,31 +66,35 @@
                 </div>
             }
 
-            <div class="characteristics-compact">
-                <h6><i-bs name="info-circle" class="me-2"></i-bs>Характеристики</h6>
-                <div class="characteristics-grid">
-                    <div class="char-item">
-                        <span class="char-label">Бренд:</span>
-                        <span class="char-value">{{ selectedProduct?.brand?.title || '—' }}</span>
-                    </div>
-                    <div class="char-item">
-                        <span class="char-label">Страна:</span>
-                        <span class="char-value">{{ getCountryNames(selectedProduct) || '—' }}</span>
-                    </div>
-                    <div class="char-item">
-                        <span class="char-label">Объем:</span>
-                        <span class="char-value">{{ getSelectedVariantVolume() }}мл</span>
-                    </div>
-                    <div class="char-item">
-                        <span class="char-label">Тип:</span>
-                        <span class="char-value">{{ selectedProduct?.productType?.title || '—' }}</span>
-                    </div>
-                    <div class="char-item">
-                        <span class="char-label">Назначение:</span>
-                        <span class="char-value">{{ getProductScopeNames(selectedProduct) }}</span>
+            @if (selectedProduct?.isManagedBundle) {
+                <p class="text-muted mb-0">1 набор</p>
+            } @else {
+                <div class="characteristics-compact">
+                    <h6><i-bs name="info-circle" class="me-2"></i-bs>Характеристики</h6>
+                    <div class="characteristics-grid">
+                        <div class="char-item">
+                            <span class="char-label">Бренд:</span>
+                            <span class="char-value">{{ selectedProduct?.brand?.title || '—' }}</span>
+                        </div>
+                        <div class="char-item">
+                            <span class="char-label">Страна:</span>
+                            <span class="char-value">{{ getCountryNames(selectedProduct) || '—' }}</span>
+                        </div>
+                        <div class="char-item">
+                            <span class="char-label">Объем:</span>
+                            <span class="char-value">{{ getSelectedVariantVolume() }}мл</span>
+                        </div>
+                        <div class="char-item">
+                            <span class="char-label">Тип:</span>
+                            <span class="char-value">{{ selectedProduct?.productType?.title || '—' }}</span>
+                        </div>
+                        <div class="char-item">
+                            <span class="char-label">Назначение:</span>
+                            <span class="char-value">{{ getProductScopeNames(selectedProduct) }}</span>
+                        </div>
                     </div>
                 </div>
-            </div>
+            }
         </div>
     </div>
 
@@ -108,10 +112,12 @@
                         <span>Описание</span>
                     </button>
                 }
-                <button class="tab-btn" [class.active]="activeTab === 'composition'" (click)="activeTab = 'composition'">
-                    <i-bs name="list-ul"></i-bs>
-                    <span>Состав</span>
-                </button>
+                @if (!selectedProduct?.isManagedBundle || selectedProduct?.composition) {
+                    <button class="tab-btn" [class.active]="activeTab === 'composition'" (click)="activeTab = 'composition'">
+                        <i-bs name="list-ul"></i-bs>
+                        <span>Состав</span>
+                    </button>
+                }
                 @if (selectedProduct?.methodOfUse) {
                     <button class="tab-btn" [class.active]="activeTab === 'usage'" (click)="activeTab = 'usage'">
                         <i-bs name="clipboard-check"></i-bs>
@@ -125,9 +131,11 @@
                         <p>{{ selectedProduct?.description }}</p>
                     </div>
                 }
-                <div class="tab-pane" [class.show]="activeTab === 'composition'" [class.active]="activeTab === 'composition'">
-                    <p>{{ selectedProduct?.composition || 'Нет информации о составе' }}</p>
-                </div>
+                @if (!selectedProduct?.isManagedBundle || selectedProduct?.composition) {
+                    <div class="tab-pane" [class.show]="activeTab === 'composition'" [class.active]="activeTab === 'composition'">
+                        <p>{{ selectedProduct?.composition || 'Нет информации о составе' }}</p>
+                    </div>
+                }
                 @if (selectedProduct?.methodOfUse) {
                     <div class="tab-pane" [class.show]="activeTab === 'usage'" [class.active]="activeTab === 'usage'">
                         <p>{{ selectedProduct?.methodOfUse }}</p>
@@ -137,7 +145,7 @@
         </div>
     }
 
-    @if (selectedProduct?.brand?.manufacturer || selectedProduct?.brand?.importer) {
+    @if (!selectedProduct?.isManagedBundle && (selectedProduct?.brand?.manufacturer || selectedProduct?.brand?.importer)) {
         <div class="product-legal-info">
             @if (selectedProduct?.brand?.manufacturer; as manufacturer) {
                 <span class="legal-item">
@@ -155,14 +163,15 @@
     }
 
     <div class="action-buttons">
+        @let isAdding = cartService.addingVariantId() === getSelectedVariant()?.id;
         <button
             class="btn btn-primary btn-sm"
             (click)="addToCart(selectedProduct)"
             [disabled]="cartService.addingVariantId() !== null"
-            [attr.aria-busy]="cartService.addingVariantId() !== null && cartService.addingVariantId() === selectedVariantId"
+            [attr.aria-busy]="isAdding"
         >
             <i-bs name="cart-plus"></i-bs>
-            {{ cartService.addingVariantId() !== null && cartService.addingVariantId() === selectedVariantId ? 'Добавляем…' : 'В корзину' }}
+            {{ isAdding ? 'Добавляем…' : 'В корзину' }}
         </button>
         <button class="btn btn-outline-primary btn-sm" (click)="moreInfo()">
             <i-bs name="eye"></i-bs>
