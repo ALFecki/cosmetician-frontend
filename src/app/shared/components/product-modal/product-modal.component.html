@@ -94,6 +94,11 @@
         </div>
     </div>
 
+    <app-bundle-items
+        [items]="selectedProduct?.bundleItems ?? undefined"
+        [comparison]="getBundleComparison(selectedProduct, getSelectedVariant(), isPriceRevealed)"
+    />
+
     @if (selectedProduct?.description || selectedProduct?.methodOfUse) {
         <div class="info-tabs">
             <div class="tab-buttons">

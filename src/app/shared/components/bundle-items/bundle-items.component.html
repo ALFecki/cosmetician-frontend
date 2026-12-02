@@ -1,0 +1,37 @@
+@if (items?.length) {
+    <div class="bundle-summary">
+        <p class="bundle-title">{{ heading }}</p>
+        <ul class="bundle-list">
+            @for (item of items; track $index) {
+                <li>
+                    {{ item.name }}
+                    <span class="bundle-item-details">
+                        @if (item.volume !== undefined && item.volume !== null) {
+                            · {{ item.volume }} мл
+                        }
+                        · {{ item.quantity }} шт.
+                    </span>
+                    @if (item.isGift) {
+                        <span class="bundle-gift">Подарок</span>
+                    }
+                </li>
+            }
+        </ul>
+        @if (comparison) {
+            <dl class="bundle-comparison">
+                <div>
+                    <dt>По отдельности</dt>
+                    <dd>{{ comparison.separateCents / 100 | number: '1.2-2' }} р.</dd>
+                </div>
+                <div>
+                    <dt>Цена набора</dt>
+                    <dd>{{ comparison.bundleCents / 100 | number: '1.2-2' }} р.</dd>
+                </div>
+                <div class="bundle-savings">
+                    <dt>Выгода</dt>
+                    <dd>{{ comparison.savingsCents / 100 | number: '1.2-2' }} р.</dd>
+                </div>
+            </dl>
+        }
+    </div>
+}

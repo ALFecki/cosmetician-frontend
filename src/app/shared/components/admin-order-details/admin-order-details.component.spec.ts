@@ -4,6 +4,7 @@ import { NgbModal, NgbModalConfig } from '@ng-bootstrap/ng-bootstrap';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { OrderModel } from '../../models/order.model';
 import { PersonModel } from '../../models/person.model';
+import { ProductModel, ProductVariantModel } from '../../models/product.model';
 import { AuthService } from '../../services/auth.service';
 import { OrderService } from '../../services/order.service';
 import { PersonService } from '../../services/person.service';
@@ -119,6 +120,40 @@ describe('Admin order details', () => {
         expect(page.textContent).toContain('Оплачено');
         expect(page.textContent).toContain('176');
         expect(page.querySelector<HTMLAnchorElement>('.order-navigation a')?.getAttribute('href')).toBe('/admin?section=orders');
+    });
+
+    it('renders the saved composition of each order line after the live bundle changes', () => {
+        const product = {
+            id: 'bundle',
+            title: 'Набор ухода',
+            bundleItems: [{ name: 'Новый подарок', quantity: 1, isGift: true }],
+        } as ProductModel;
+        const line = {
+            product,
+            variant: { volume: 30 } as ProductVariantModel,
+            quantity: 2,
+            historicalPrice: 42,
+            historicalCostPrice: 15,
+        };
+        orderService.getById.and.returnValue(
+            of({
+                status: 'success',
+                data: {
+                    ...order,
+                    products: [{ ...line, bundleItems: [{ name: 'Пробник', volume: 5, quantity: 3, isGift: true }] }, line],
+                },
+            }),
+        );
+
+        const rows = openPage().querySelectorAll<HTMLTableRowElement>('.order-items tbody tr');
+        expect(rows[0].textContent).toContain('Состав одного набора');
+        expect(rows[0].textContent).toContain('Пробник');
+        expect(rows[0].textContent).toContain('5 мл');
+        expect(rows[0].textContent).toContain('3 шт.');
+        expect(rows[0].textContent).toContain('Подарок');
+        expect(rows[0].textContent).toContain('84.00');
+        expect(rows[1].textContent).not.toContain('Состав одного набора');
+        expect(rows[0].textContent + rows[1].textContent).not.toContain('Новый подарок');
     });
 
     it('uses the profile for older orders and still shows a load error for a missing order', () => {

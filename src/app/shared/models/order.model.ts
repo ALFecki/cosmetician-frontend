@@ -1,5 +1,5 @@
 import { CheckoutDetails } from './checkout.model';
-import { ProductModel, ProductVariantModel } from './product.model';
+import { BundleItem, ProductModel, ProductVariantModel } from './product.model';
 
 export interface OrderMinimalModel {
     id: string;
@@ -36,4 +36,5 @@ export interface OrderProductModel {
     quantity: number;
     historicalPrice: number;
     historicalCostPrice: number;
+    bundleItems?: BundleItem[];
 }

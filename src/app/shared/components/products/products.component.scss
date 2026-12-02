@@ -204,6 +204,13 @@
     color: var(--sf-rose);
     font-size: 10px;
 }
+.bundle-savings {
+    display: block;
+    margin-block-start: 0.15rem;
+    color: var(--sf-rose);
+    font-size: 11px;
+    font-weight: 600;
+}
 .reveal-price {
     border: 0;
     border-bottom: 1px solid var(--sf-line);

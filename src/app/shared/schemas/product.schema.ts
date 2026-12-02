@@ -1,8 +1,11 @@
 import { FilterOptions } from '../base/schemas/base_schema';
 import { ProductModel, ProductScopeModel, ProductTypeModel } from '../models/product.model';
 
-export type CreateProductSchema = Omit<ProductModel, 'id' | 'brand' | 'product' | 'createdAt' | 'updatedAt'>;
-export type UpdateProductSchema = Partial<Omit<ProductModel, 'id' | 'brand' | 'product' | 'createdAt' | 'updatedAt'>>;
+export type CreateProductSchema = Omit<
+    ProductModel,
+    'id' | 'brand' | 'product' | 'createdAt' | 'updatedAt' | 'bundleItems' | 'bundleSeparatePriceCents'
+>;
+export type UpdateProductSchema = Partial<CreateProductSchema>;
 // export type FilterProductSchema = UpdateProductSchema & FilterOptions; // TODO: createdAt, updatedAt
 
 export interface FilterProductSchema extends FilterOptions {

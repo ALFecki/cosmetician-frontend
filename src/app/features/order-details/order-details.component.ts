@@ -7,6 +7,7 @@ import { PaymentService } from '../../shared/services/payment.service';
 import { apiMessage } from '../../shared/utils/api-message';
 import { catchError, switchMap } from 'rxjs/operators';
 import { SingleResponse } from '../../shared/base/schemas/base_schema';
+import { BundleItemsComponent } from '../../shared/components/bundle-items/bundle-items.component';
 import { ProfileSidebarComponent } from '../../shared/components/profile-sidebar/profile-sidebar.component';
 import { OrderModel } from '../../shared/models/order.model';
 import { PersonModel } from '../../shared/models/person.model';
@@ -20,7 +21,7 @@ import { ImageUrlPipe } from '../../shared/utils/image-url.pipe';
     selector: 'app-order-details',
     templateUrl: './order-details.component.html',
     styleUrl: './order-details.component.scss',
-    imports: [CommonModule, RouterModule, ProfileSidebarComponent, ImageUrlPipe],
+    imports: [CommonModule, RouterModule, ProfileSidebarComponent, ImageUrlPipe, BundleItemsComponent],
 })
 export class OrderDetailsComponent implements OnInit {
     order: BehaviorSubject<OrderModel | null> = new BehaviorSubject<OrderModel | null>(null);

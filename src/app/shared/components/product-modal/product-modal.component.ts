@@ -9,17 +9,21 @@ import { AuthService } from '../../services/auth.service';
 import { CartService } from '../../services/cart.service';
 import { LoginModalService } from '../../services/login-modal.service';
 import { ToastService } from '../../services/toast.service';
+import { getBundleComparison } from '../../utils/bundle.utils';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
 import { getVariantPriceInfo, PriceInfo } from '../../utils/promotion.utils';
+import { BundleItemsComponent } from '../bundle-items/bundle-items.component';
 
 @Component({
     selector: 'app-product-modal',
-    imports: [CommonModule, IconsModule, ImageUrlPipe],
+    imports: [CommonModule, IconsModule, ImageUrlPipe, BundleItemsComponent],
     templateUrl: './product-modal.component.html',
     styleUrl: './product-modal.component.scss',
     host: { '[class.storefront-presentation]': 'isStorefront' },
 })
 export class ProductModalComponent implements OnDestroy {
+    protected readonly getBundleComparison = getBundleComparison;
+
     selectedProduct: ProductModel | null = null;
     selectedVariantId: string | null = null;
     activeTab = 'description';
