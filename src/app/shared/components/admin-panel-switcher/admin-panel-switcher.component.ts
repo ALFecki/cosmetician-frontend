@@ -7,14 +7,12 @@ import { ActivatedRoute } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { Observable, catchError, forkJoin, of, tap } from 'rxjs';
 import { IconsModule } from '../../base/icons/icons.module';
-import { homeBannerId } from '../../models/banner.model';
 import { ProductVariantModel } from '../../models/product.model';
 import { FilterBrandSchema } from '../../schemas/brand.schema';
 import { FilterCategorySchema } from '../../schemas/category.schema';
 import { FilterCountrySchema } from '../../schemas/country.schema';
 import { FilterProductScopeSchema, FilterProductTypeSchema } from '../../schemas/product.schema';
 import { CreateProductVariantSchema } from '../../schemas/product_variant.schema';
-import { BannerService } from '../../services/banner.service';
 import { BrandService } from '../../services/brand.service';
 import { CategoryService } from '../../services/category.service';
 import { CountryService } from '../../services/country.service';
@@ -30,6 +28,7 @@ import { StatisticsService } from '../../services/statistics.service';
 import { ToastService } from '../../services/toast.service';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
 import { AdminArticlesComponent } from '../admin-articles/admin-articles.component';
+import { AdminBannersComponent } from '../admin-banners/admin-banners.component';
 import { AdminCatalogPricesComponent } from '../admin-catalog-prices/admin-catalog-prices.component';
 import { AdminCollectionsComponent } from '../admin-collections/admin-collections.component';
 import { AdminOrdersComponent } from '../admin-orders/admin-orders.component';
@@ -83,6 +82,7 @@ interface ModelConfig {
         ReactiveFormsModule,
         StatisticsComponent,
         AdminArticlesComponent,
+        AdminBannersComponent,
         AdminCatalogPricesComponent,
         AdminCollectionsComponent,
         AdminOrdersComponent,
@@ -99,6 +99,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
     @ViewChild(AdminCatalogPricesComponent) private adminCatalogPrices?: AdminCatalogPricesComponent;
     @ViewChild(AdminPromotionsComponent) private adminPromotions?: AdminPromotionsComponent;
     @ViewChild(AdminArticlesComponent) private adminArticles?: AdminArticlesComponent;
+    @ViewChild(AdminBannersComponent) private adminBanners?: AdminBannersComponent;
     @ViewChild(AdminCollectionsComponent) private adminCollections?: AdminCollectionsComponent;
 
     availableModels = [
@@ -151,7 +152,6 @@ export class AdminPanelSwitcherComponent implements OnInit {
     page = 1;
     readonly pageSize = 20;
     compact = false;
-    readonly homeBannerId = homeBannerId;
     currentModel = 'products';
     private readonly route = inject(ActivatedRoute, { optional: true });
     legacyPromotions = false;
@@ -208,7 +208,6 @@ export class AdminPanelSwitcherComponent implements OnInit {
         private productVariantService: ProductVariantService,
         private promotionService: PromotionService,
         private promocodeService: PromocodeService,
-        private bannerService: BannerService,
     ) {}
 
     ngOnInit(): void {
@@ -222,7 +221,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
             title: this.modelConfigs[key].title,
         }));
 
-        this.loadData();
+        if (this.hasList) this.loadData();
         this.loadMaintenanceStatus();
     }
 
@@ -264,27 +263,6 @@ export class AdminPanelSwitcherComponent implements OnInit {
     }
 
     setupModelConfigs() {
-        this.modelConfigs['banners'] = {
-            key: 'banners',
-            title: 'Баннеры',
-            service: this.bannerService,
-            fields: [
-                { key: 'image', label: 'Изображение', type: 'image', required: true },
-                { key: 'title', label: 'Заголовок', type: 'textarea' },
-                { key: 'subtitle', label: 'Подпись', type: 'textarea' },
-                { key: 'buttonText', label: 'Текст кнопки', type: 'text' },
-                { key: 'buttonLink', label: 'Ссылка кнопки (путь /products или https://...)', type: 'text' },
-                { key: 'sortOrder', label: 'Порядок (0–10000, меньшие числа раньше)', type: 'number', required: true },
-                { key: 'isActive', label: 'Показывать на главной', type: 'boolean' },
-            ],
-            columns: [
-                { key: 'image', title: 'Изображение', type: 'image' },
-                { key: 'title', title: 'Заголовок' },
-                { key: 'sortOrder', title: 'Порядок', type: 'number' },
-                { key: 'isActive', title: 'На главной', type: 'boolean' },
-            ],
-        };
-
         this.modelConfigs['products'] = {
             key: 'products',
             title: 'Товары',
@@ -645,6 +623,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
     getCurrentModelTitle(): string {
         if (this.currentModel === 'articles') return 'Статьи';
         if (this.currentModel === 'collections') return 'Подборки';
+        if (this.currentModel === 'banners') return 'Баннеры';
         return this.currentModel === 'settings' ? 'Настройки' : this.currentModelConfig?.title || '';
     }
 
@@ -658,7 +637,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
 
     get hasList(): boolean {
         return (
-            !['statistics', 'orders', 'settings', 'articles', 'collections'].includes(this.currentModel) &&
+            !['statistics', 'orders', 'settings', 'articles', 'collections', 'banners'].includes(this.currentModel) &&
             (this.currentModel !== 'promotions' || this.legacyPromotions)
         );
     }
@@ -733,6 +712,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
         if (this.currentModel === 'promotions' && this.adminPromotions && !this.adminPromotions.canLeave()) return false;
         if (this.currentModel === 'articles' && this.adminArticles && !this.adminArticles.canLeave()) return false;
         if (this.currentModel === 'collections' && this.adminCollections && !this.adminCollections.canLeave()) return false;
+        if (this.currentModel === 'banners' && this.adminBanners && !this.adminBanners.canLeave()) return false;
         if (
             this.saving ||
             this.savingVariant ||
@@ -755,6 +735,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
             this.adminPromotions?.hasPendingChanges ||
             this.adminArticles?.hasPendingChanges ||
             this.adminCollections?.hasPendingChanges ||
+            this.adminBanners?.hasPendingChanges ||
             this.adminCatalogPrices?.applying
         ) {
             event.preventDefault();
@@ -955,11 +936,6 @@ export class AdminPanelSwitcherComponent implements OnInit {
 
             if (!item && field.type === 'boolean') value = false;
 
-            if (!item && this.currentModel === 'banners') {
-                if (field.key === 'sortOrder') value = 0;
-                if (field.key === 'isActive') value = false;
-            }
-
             if (field.key === 'variants') {
                 formControls[field.key] = this.fb.array(
                     value.map((variant: any) =>
@@ -1069,7 +1045,6 @@ export class AdminPanelSwitcherComponent implements OnInit {
         if (fileInput.files && fileInput.files.length) {
             const file = fileInput.files[0];
             this.selectedFiles[fieldKey] = file;
-            if (this.currentModel === 'banners') this.itemForm.get(fieldKey)?.setValue(file);
 
             const reader = new FileReader();
             reader.onload = () => {
@@ -1084,9 +1059,6 @@ export class AdminPanelSwitcherComponent implements OnInit {
     cancelFileSelection(fieldKey: string) {
         delete this.selectedFiles[fieldKey];
         delete this.filePreviewUrls[fieldKey];
-        if (this.currentModel === 'banners') {
-            this.itemForm.get(fieldKey)?.setValue(this.editingItem?.[fieldKey] ?? '');
-        }
         const fileInput = document.getElementById(fieldKey) as HTMLInputElement;
         if (fileInput) {
             fileInput.value = '';
@@ -1264,11 +1236,6 @@ export class AdminPanelSwitcherComponent implements OnInit {
             const value = this.itemForm.value[key];
             const field = this.currentModelFields.find(f => f.key === key);
 
-            if (this.currentModel === 'banners') {
-                formData[key] = field?.type === 'boolean' ? value === true : field?.type === 'number' ? Number(value) : (value ?? '');
-                return;
-            }
-
             if (this.currentModel === 'products' && ['fullTitle', 'composition', 'methodOfUse'].includes(key)) {
                 formData[key] = value ?? '';
                 return;
@@ -1323,8 +1290,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
             .catch((error: any) => {
                 console.error('Error saving item:', error);
                 this.saving = false;
-                this.error =
-                    this.currentModel === 'banners' && typeof error.error === 'string' ? error.error : 'Ошибка при сохранении данных';
+                this.error = 'Ошибка при сохранении данных';
             });
     }
 

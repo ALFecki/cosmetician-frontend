@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { environment } from '../../../../../environments/environment';
 import { homeBannerId } from '../../../../shared/models/banner.model';
 import { CarouselComponent } from './carousel.component';
@@ -21,7 +22,7 @@ describe('Published homepage banners', () => {
     beforeEach(async () => {
         await TestBed.configureTestingModule({
             imports: [CarouselComponent],
-            providers: [provideHttpClient(), provideHttpClientTesting()],
+            providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
         }).compileComponents();
         http = TestBed.inject(HttpTestingController);
         fixture = TestBed.createComponent(CarouselComponent);
@@ -42,6 +43,34 @@ describe('Published homepage banners', () => {
         );
         expect(element.querySelector('.carousel-control')).toBeNull();
         expect(element.querySelector('.carousel-indicators')).toBeNull();
+    });
+
+    it('applies the published text styling to the corresponding banner fields', () => {
+        http.expectOne(`${environment.server_url}/banner?home=true`).flush({
+            status: 'success',
+            length: 1,
+            data: [
+                {
+                    ...slide,
+                    subtitle: 'Подпись',
+                    typography: {
+                        title: { color: '#334455', weight: 700, italic: true },
+                        subtitle: { weight: 600, lineHeight: 1.5 },
+                        button: { color: '#CCDDEE' },
+                    },
+                },
+            ],
+        });
+        fixture.detectChanges();
+        const element: HTMLElement = fixture.nativeElement;
+        const title = getComputedStyle(element.querySelector('h2')!);
+        const subtitle = getComputedStyle(element.querySelector('.slide-content p:not(.sf-eyebrow)')!);
+        expect(title.color).toBe('rgb(51, 68, 85)');
+        expect(title.fontWeight).toBe('700');
+        expect(title.fontStyle).toBe('italic');
+        expect(subtitle.fontWeight).toBe('600');
+        expect(parseFloat(subtitle.lineHeight)).toBeCloseTo(parseFloat(subtitle.fontSize) * 1.5, 1);
+        expect(getComputedStyle(element.querySelector('a')!).color).toBe('rgb(204, 221, 238)');
     });
 
     it('keeps only the selected banner accessible while navigating and wrapping', () => {
@@ -99,18 +128,12 @@ describe('Banner prerender', () => {
 });
 
 @Component({
-    standalone: true,
     imports: [CarouselComponent],
-    template: `<app-carousel [homeBanner]="hero"></app-carousel>
-        <ng-template #hero let-slide>
-            <h2>{{ slide.title }}</h2>
-            <p>{{ slide.subtitle }}</p>
-            @if (slide.buttonText && slide.buttonLink) {
-                <a [href]="slide.buttonLink">{{ slide.buttonText }}</a>
-            }
-        </ng-template>`,
+    template: `<app-carousel (consultation)="consultations = consultations + 1"></app-carousel>`,
 })
-class HeroHostComponent {}
+class HeroHostComponent {
+    consultations = 0;
+}
 
 describe('Editable home banner', () => {
     let fixture: ComponentFixture<HeroHostComponent>;
@@ -134,7 +157,10 @@ describe('Editable home banner', () => {
     };
 
     beforeEach(() => {
-        TestBed.configureTestingModule({ imports: [HeroHostComponent], providers: [provideHttpClient(), provideHttpClientTesting()] });
+        TestBed.configureTestingModule({
+            imports: [HeroHostComponent],
+            providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+        });
         http = TestBed.inject(HttpTestingController);
         fixture = TestBed.createComponent(HeroHostComponent);
         fixture.detectChanges();
@@ -164,8 +190,8 @@ describe('Editable home banner', () => {
         fixture.nativeElement.querySelector('.carousel-control-next').click();
         fixture.detectChanges();
         expect(active()?.classList.contains('intro-slide')).toBeTrue();
-        expect(active()?.querySelector('h2')?.textContent).toBe(hero.title);
-        expect(active()?.querySelector('p')?.textContent).toBe(hero.subtitle);
+        expect(active()?.querySelector('h2')?.textContent?.trim()).toBe(hero.title);
+        expect(active()?.querySelector('.hero-description')?.textContent).toBe(hero.subtitle);
         expect(active()?.querySelector('a')?.getAttribute('href')).toBe(hero.buttonLink);
         fixture.nativeElement.querySelector('.carousel-control-next').click();
         fixture.detectChanges();
@@ -183,13 +209,19 @@ describe('Editable home banner', () => {
         }
         touch('touchstart', 200, 100);
         touch('touchend', 180, 250);
-        expect(active()?.querySelector('h2')?.textContent).toBe(hero.title);
+        expect(active()?.querySelector('h2')?.textContent?.trim()).toBe(hero.title);
         touch('touchstart', 220, 100);
         touch('touchend', 100, 110);
         expect(active()?.querySelector('h2')?.textContent).toBe(second.title);
         touch('touchstart', 100, 100);
         touch('touchend', 220, 110);
-        expect(active()?.querySelector('h2')?.textContent).toBe(hero.title);
+        expect(active()?.querySelector('h2')?.textContent?.trim()).toBe(hero.title);
+    });
+
+    it('opens the existing consultation action from the welcome slide', () => {
+        publish([hero]);
+        active()?.querySelector<HTMLButtonElement>('.sf-text-link')!.click();
+        expect(fixture.componentInstance.consultations).toBe(1);
     });
 
     it('omits the welcome slide and redundant controls when the welcome slide is hidden', () => {

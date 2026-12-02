@@ -1,20 +1,19 @@
-import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { Component, inject, Input, OnDestroy, OnInit, PLATFORM_ID, TemplateRef } from '@angular/core';
-import { RouterModule } from '@angular/router';
-import { IconsModule } from '../../../../shared/base/icons/icons.module';
-import { ImageUrlPipe } from '../../../../shared/utils/image-url.pipe';
+import { isPlatformBrowser } from '@angular/common';
+import { Component, inject, OnDestroy, OnInit, output, PLATFORM_ID } from '@angular/core';
 import { Subscription } from 'rxjs';
+import { BannerSlideComponent } from '../../../../shared/components/banner-slide/banner-slide.component';
 import { BannerModel, homeBannerId } from '../../../../shared/models/banner.model';
 import { BannerService } from '../../../../shared/services/banner.service';
+import { ImageUrlPipe } from '../../../../shared/utils/image-url.pipe';
 
 @Component({
     selector: 'app-carousel',
     templateUrl: './carousel.component.html',
     styleUrls: ['./carousel.component.scss'],
-    imports: [ImageUrlPipe, CommonModule, IconsModule, RouterModule],
+    imports: [BannerSlideComponent, ImageUrlPipe],
 })
 export class CarouselComponent implements OnInit, OnDestroy {
-    @Input() homeBanner?: TemplateRef<{ $implicit: BannerModel; first: boolean }>;
+    readonly consultation = output<void>();
     readonly homeBannerId = homeBannerId;
     slides: BannerModel[] = [];
     loading = true;

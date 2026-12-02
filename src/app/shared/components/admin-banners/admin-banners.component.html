@@ -1,0 +1,337 @@
+@if (editorOpen) {
+    <header class="editor-heading">
+        <button type="button" class="btn back-link" [disabled]="saving" (click)="cancelEditor()">← К списку баннеров</button>
+        <div class="heading-row">
+            <h1 #editorHeading tabindex="-1">{{ editing ? 'Редактирование баннера' : 'Новый баннер' }}</h1>
+            <button type="button" class="btn back-link preview-jump" (click)="previewHeading.focus()">К предпросмотру ↓</button>
+        </div>
+        @if (editing?.id === welcomeId) {
+            <p class="muted">Приветственный баннер можно скрыть в настройках показа.</p>
+        }
+    </header>
+
+    <div class="editor-layout">
+        <form class="surface editor-form" [formGroup]="form" (ngSubmit)="saveBanner()" novalidate>
+            <fieldset [disabled]="saving">
+                <div class="form-section">
+                    <h2>Фото и текст</h2>
+                    <div class="field">
+                        <label for="banner-image">Изображение</label>
+                        <input
+                            #imageInput
+                            id="banner-image"
+                            type="file"
+                            class="form-control"
+                            [accept]="allowedImages"
+                            aria-describedby="banner-image-help"
+                            [attr.aria-invalid]="imageError ? 'true' : null"
+                            (change)="selectImage(imageInput)"
+                        />
+                        <p class="muted" id="banner-image-help">
+                            {{ editing ? 'Выберите файл, если хотите заменить изображение.' : 'Выберите фото для баннера.' }} JPEG, PNG, GIF
+                            или WebP до 50 МБ.
+                        </p>
+                        @if (previewImage || imageError) {
+                            <button type="button" class="btn back-link" (click)="clearImage(imageInput)">
+                                Отменить замену изображения
+                            </button>
+                        }
+                        @if (checkingImage) {
+                            <p class="muted" role="status">Проверяем изображение…</p>
+                        }
+                        @if (imageError) {
+                            <p class="alert alert-danger" role="alert">{{ imageError }}</p>
+                        }
+                    </div>
+                    <div class="field">
+                        <label for="banner-title">Заголовок</label>
+                        <textarea
+                            id="banner-title"
+                            class="form-control"
+                            formControlName="title"
+                            rows="2"
+                            [attr.aria-describedby]="editing?.id === welcomeId ? 'banner-title-help' : null"
+                        ></textarea>
+                        @if (editing?.id === welcomeId) {
+                            <p class="muted" id="banner-title-help">
+                                Текст со второй строки выделяется цветом и курсивом в стандартном оформлении.
+                            </p>
+                        }
+                    </div>
+                    <div class="field">
+                        <label for="banner-subtitle">Подпись</label>
+                        <textarea id="banner-subtitle" class="form-control" formControlName="subtitle" rows="3"></textarea>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h2>Кнопка</h2>
+                    <div class="field">
+                        <label for="banner-button-text">Текст кнопки</label>
+                        <input id="banner-button-text" class="form-control" formControlName="buttonText" />
+                    </div>
+                    <div class="field">
+                        <label for="banner-button-link">Ссылка кнопки</label>
+                        <input
+                            id="banner-button-link"
+                            class="form-control"
+                            formControlName="buttonLink"
+                            aria-describedby="banner-button-help"
+                        />
+                        <p class="muted" id="banner-button-help">
+                            Например, /products или https://example.com. Чтобы убрать кнопку, очистите оба поля.
+                        </p>
+                    </div>
+                </div>
+
+                <details class="form-section">
+                    <summary>Оформление текста</summary>
+                    <div class="actions text-parts" role="group" aria-label="Элемент для оформления">
+                        @for (part of textParts; track part.key) {
+                            <button
+                                type="button"
+                                class="btn btn-outline-secondary"
+                                [class.active]="selectedPart === part.key"
+                                [attr.aria-pressed]="selectedPart === part.key"
+                                (click)="selectedPart = part.key"
+                            >
+                                {{ part.label }}
+                            </button>
+                        }
+                    </div>
+                    <div class="style-fields" [formGroup]="selectedStyle">
+                        <div class="field">
+                            <label for="banner-color">Цвет текста</label>
+                            <div class="color-controls">
+                                <input
+                                    id="banner-color"
+                                    class="form-control"
+                                    formControlName="color"
+                                    placeholder="#RRGGBB"
+                                    aria-describedby="banner-color-help"
+                                    [attr.aria-invalid]="selectedStyle.controls.color.invalid ? 'true' : null"
+                                />
+                                <input
+                                    #colorPicker
+                                    type="color"
+                                    class="form-control form-control-color"
+                                    aria-label="Выбрать цвет текста"
+                                    [value]="
+                                        selectedStyle.controls.color.valid && selectedStyle.controls.color.value
+                                            ? selectedStyle.controls.color.value
+                                            : '#252125'
+                                    "
+                                    (input)="
+                                        selectedStyle.controls.color.setValue(colorPicker.value); selectedStyle.controls.color.markAsDirty()
+                                    "
+                                />
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="banner-weight">Насыщенность</label>
+                            <select id="banner-weight" class="form-select" formControlName="weight">
+                                <option [ngValue]="null">По умолчанию</option>
+                                <option [ngValue]="400">Обычная</option>
+                                <option [ngValue]="600">Полужирная</option>
+                                <option [ngValue]="700">Жирная</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="banner-italic">Начертание</label>
+                            <select id="banner-italic" class="form-select" formControlName="italic">
+                                <option [ngValue]="null">По умолчанию</option>
+                                <option [ngValue]="false">Прямое</option>
+                                <option [ngValue]="true">Курсив</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="banner-line-height">Межстрочный интервал</label>
+                            <input
+                                id="banner-line-height"
+                                type="number"
+                                step="any"
+                                min="1.1"
+                                max="1.8"
+                                class="form-control"
+                                formControlName="lineHeight"
+                                placeholder="1.1–1.8"
+                                aria-describedby="banner-color-help"
+                                [attr.aria-invalid]="selectedStyle.controls.lineHeight.invalid ? 'true' : null"
+                            />
+                        </div>
+                    </div>
+                    <p class="muted typography-help" id="banner-color-help">
+                        Цвет указывается в формате #RRGGBB, интервал — от 1,1 до 1,8. Пустое поле оставляет стандартное значение.
+                    </p>
+                    <button type="button" class="btn back-link" (click)="resetTypography()">Вернуть стандартное оформление</button>
+                </details>
+
+                <div class="form-section">
+                    <div class="form-check">
+                        <input
+                            id="banner-active"
+                            type="checkbox"
+                            class="form-check-input"
+                            formControlName="isActive"
+                            aria-describedby="banner-active-help"
+                        />
+                        <label for="banner-active" class="form-check-label">Показывать на главной</label>
+                    </div>
+                    <p class="muted" id="banner-active-help">Показ на главной меняется после сохранения.</p>
+                </div>
+
+                @if (error) {
+                    <p class="alert alert-danger" role="alert">{{ error }}</p>
+                }
+                <div class="actions editor-actions">
+                    <button type="submit" class="btn btn-primary" [disabled]="!hasImage || saving">
+                        {{ saving ? 'Сохраняем…' : 'Сохранить баннер' }}
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" (click)="cancelEditor()">Отмена</button>
+                    @if (editing && editing.id !== welcomeId) {
+                        <button type="button" class="btn btn-outline-danger delete-button" (click)="deleteBanner()">Удалить баннер</button>
+                    }
+                </div>
+            </fieldset>
+        </form>
+
+        <section class="surface preview" aria-labelledby="banner-preview-heading">
+            <div class="heading-row preview-heading">
+                <h2 #previewHeading id="banner-preview-heading" tabindex="-1">Предпросмотр</h2>
+                <div class="actions" role="group" aria-label="Размер экрана предпросмотра">
+                    <button
+                        type="button"
+                        class="btn btn-outline-secondary"
+                        [class.active]="previewDevice === 'desktop'"
+                        [attr.aria-pressed]="previewDevice === 'desktop'"
+                        (click)="previewDevice = 'desktop'"
+                    >
+                        Компьютер
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-outline-secondary"
+                        [class.active]="previewDevice === 'phone'"
+                        [attr.aria-pressed]="previewDevice === 'phone'"
+                        (click)="previewDevice = 'phone'"
+                    >
+                        Телефон
+                    </button>
+                </div>
+            </div>
+            @if (previewImage || editing?.image) {
+                <div class="preview-frame" [class.phone-frame]="previewDevice === 'phone'">
+                    <app-banner-slide [banner]="previewBanner" [previewDevice]="previewDevice" [previewImage]="previewImage" />
+                </div>
+            } @else {
+                <p class="preview-placeholder muted">Выберите изображение, чтобы увидеть баннер.</p>
+            }
+        </section>
+    </div>
+} @else {
+    <header class="heading-row list-heading">
+        <h1 #listHeading tabindex="-1">Баннеры</h1>
+        <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="!banners || loading || saving || orderChanged || needsOrderNormalization"
+            (click)="openEditor()"
+        >
+            Новый баннер
+        </button>
+    </header>
+    <p class="muted" role="status">{{ feedback }}</p>
+    @if (error) {
+        <p class="alert alert-danger" role="alert">{{ error }}</p>
+    }
+    @if (loading) {
+        <p class="muted">Загружаем баннеры…</p>
+    } @else if (!banners) {
+        <button type="button" class="btn btn-outline-secondary" (click)="load()">Повторить</button>
+    } @else if (!banners.length) {
+        <p class="surface empty-state">Баннеров пока нет.</p>
+    } @else {
+        <div class="surface banner-surface">
+            <ol class="banner-list" role="list" aria-label="Порядок баннеров на главной">
+                @for (banner of banners; track banner.id; let index = $index; let last = $last) {
+                    @let title = name(banner);
+                    <li class="banner-row">
+                        <div class="banner-info">
+                            <img [src]="banner.image | imageUrl" alt="" width="96" height="58" loading="lazy" />
+                            <div>
+                                <span class="banner-title">{{ title }}</span>
+                                @if (banner.id === welcomeId) {
+                                    <p class="muted">Приветственный баннер</p>
+                                }
+                            </div>
+                        </div>
+                        <span class="banner-status" [class.published]="banner.isActive">{{
+                            banner.isActive ? 'На главной' : 'Скрыт'
+                        }}</span>
+                        <div class="actions row-actions">
+                            <button
+                                type="button"
+                                class="btn btn-outline-secondary"
+                                #moveUp
+                                [disabled]="saving || index === 0"
+                                [attr.aria-label]="'Выше: ' + title"
+                                (click)="move(index, -1, moveUp, moveDown)"
+                            >
+                                ↑ Выше
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-outline-secondary"
+                                #moveDown
+                                [disabled]="saving || last"
+                                [attr.aria-label]="'Ниже: ' + title"
+                                (click)="move(index, 1, moveDown, moveUp)"
+                            >
+                                ↓ Ниже
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-outline-secondary"
+                                [disabled]="saving || orderChanged"
+                                [attr.aria-label]="'Редактировать: ' + title"
+                                (click)="openEditor(banner)"
+                            >
+                                Редактировать
+                            </button>
+                        </div>
+                    </li>
+                }
+            </ol>
+            @if (orderChanged || needsOrderNormalization || orderError) {
+                <div class="order-actions">
+                    @if (needsOrderNormalization) {
+                        <p class="muted">
+                            {{
+                                canNormalizeOrder
+                                    ? 'Сохраните порядок, чтобы добавить новый баннер в конец списка.'
+                                    : 'В списке слишком много баннеров. Удалите один, чтобы добавить новый.'
+                            }}
+                        </p>
+                    }
+                    <div class="actions">
+                        @if (orderChanged || (needsOrderNormalization && canNormalizeOrder)) {
+                            <button type="button" class="btn btn-primary" [disabled]="saving" (click)="saveOrder()">
+                                {{ saving ? 'Сохраняем…' : 'Сохранить порядок' }}
+                            </button>
+                        }
+                        @if (orderChanged) {
+                            <button type="button" class="btn btn-outline-secondary" [disabled]="saving" (click)="cancelOrder()">
+                                Отменить порядок
+                            </button>
+                        }
+                        @if (orderError) {
+                            <button type="button" class="btn btn-outline-secondary" [disabled]="saving" (click)="load()">
+                                Обновить список
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}

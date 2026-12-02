@@ -8,6 +8,10 @@ import { BannerInput, BannerModel } from '../models/banner.model';
 export class BannerService extends DataService<BannerModel, BannerInput, Partial<BannerInput>, Record<string, never>> {
     protected override endpoint = 'admin/banner';
 
+    saveOrder(orderedIds: string[]): Observable<ListResponse<BannerModel>> {
+        return this.http.patch<ListResponse<BannerModel>>(`${this.apiUrl}/${this.endpoint}/order`, { orderedIds });
+    }
+
     getPublished(): Observable<ListResponse<BannerModel>> {
         return this.http.get<ListResponse<BannerModel>>(`${this.apiUrl}/banner`, { params: { home: 'true' }, transferCache: false });
     }
