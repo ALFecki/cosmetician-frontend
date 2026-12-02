@@ -30,9 +30,11 @@
                         Каталог
                     </a>
                 </li>
-                <li class="breadcrumb-item">
-                    <a [routerLink]="['/brand', product.brand.id]">{{ product.brand.title }}</a>
-                </li>
+                @if (!product.isManagedBundle) {
+                    <li class="breadcrumb-item">
+                        <a [routerLink]="['/brand', product.brand.id]">{{ product.brand.title }}</a>
+                    </li>
+                }
                 @if (product.categories.length) {
                     <li class="breadcrumb-item">
                         <a [routerLink]="['/category', product.categories[0].id]">{{ product.categories[0].title }}</a>
@@ -54,7 +56,9 @@
                 </div>
                 <div class="col-lg-4">
                     <div class="product-info-section">
-                        <p class="sf-eyebrow">Профессиональный уход · {{ product.brand.title }}</p>
+                        <p class="sf-eyebrow">
+                            {{ product.isManagedBundle ? 'Набор' : 'Профессиональный уход' }} · {{ product.brand.title }}
+                        </p>
                         <h1 class="card-title">{{ product.fullTitle ? product.fullTitle : product.title }}</h1>
 
                         @let badgePromotions = getBadgePromotions(selectedPrice);
@@ -69,12 +73,18 @@
 
                         <div class="product-meta mb-4">
                             <div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
-                                <a [routerLink]="['/brand', product.brand.id]" class="brand-link">
-                                    @if (product.brand.image) {
-                                        <img [src]="product.brand.image | imageUrl" [alt]="product.brand.title" class="brand-img me-2" />
-                                    }
-                                    <span>{{ product.brand.title }}</span>
-                                </a>
+                                @if (!product.isManagedBundle) {
+                                    <a [routerLink]="['/brand', product.brand.id]" class="brand-link">
+                                        @if (product.brand.image) {
+                                            <img
+                                                [src]="product.brand.image | imageUrl"
+                                                [alt]="product.brand.title"
+                                                class="brand-img me-2"
+                                            />
+                                        }
+                                        <span>{{ product.brand.title }}</span>
+                                    </a>
+                                }
                                 @for (category of product.categories; track category) {
                                     <div>
                                         <a [routerLink]="['/category', category.id]" class="category-link">
@@ -89,7 +99,7 @@
               Артикул: <span class="fw-semibold">{{ product.id || '—' }}</span>
             </div> -->
                         </div>
-                        @if (product.variants && product.variants.length > 1) {
+                        @if (!product.isManagedBundle && product.variants && product.variants.length > 1) {
                             <div class="variant-selection-detail">
                                 <h6>
                                     <i-bs name="droplet-fill" class="me-2"></i-bs>
@@ -178,10 +188,6 @@
                                     <i-bs name="eye" class="me-2"></i-bs>
                                     Узнать цену
                                 </button>
-                                <div class="text-muted">
-                                    <i-bs name="droplet" class="me-1"></i-bs>
-                                    Объем: {{ getSelectedVariantVolume() }} мл
-                                </div>
                             } @else {
                                 @if (selectedPrice.hasDiscount) {
                                     <div class="price-block-with-discount animate-reveal">
@@ -201,11 +207,15 @@
                                         <span class="currency">р.</span>
                                     </div>
                                 }
-                                <div class="text-muted">
+                            }
+                            <div class="text-muted">
+                                @if (product.isManagedBundle) {
+                                    1 набор
+                                } @else {
                                     <i-bs name="droplet" class="me-1"></i-bs>
                                     Объем: {{ getSelectedVariantVolume() }} мл
-                                </div>
-                            }
+                                }
+                            </div>
                         </div>
                         <button
                             class="btn btn-primary w-100 mb-3"
@@ -277,21 +287,23 @@
                             Описание
                         </button>
                     </li>
-                    <li class="nav-item" role="presentation">
-                        <button
-                            class="nav-link"
-                            role="tab"
-                            id="product-tab-composition"
-                            [attr.aria-selected]="activeTab === 'composition'"
-                            aria-controls="product-panel-composition"
-                            [class.active]="activeTab === 'composition'"
-                            (click)="activeTab = 'composition'"
-                            type="button"
-                        >
-                            <i-bs name="list-ul" class="me-2"></i-bs>
-                            Состав
-                        </button>
-                    </li>
+                    @if (!product.isManagedBundle || product.composition) {
+                        <li class="nav-item" role="presentation">
+                            <button
+                                class="nav-link"
+                                role="tab"
+                                id="product-tab-composition"
+                                [attr.aria-selected]="activeTab === 'composition'"
+                                aria-controls="product-panel-composition"
+                                [class.active]="activeTab === 'composition'"
+                                (click)="activeTab = 'composition'"
+                                type="button"
+                            >
+                                <i-bs name="list-ul" class="me-2"></i-bs>
+                                Состав
+                            </button>
+                        </li>
+                    }
                     <li class="nav-item" role="presentation">
                         <button
                             class="nav-link"
@@ -307,21 +319,23 @@
                             Характеристики
                         </button>
                     </li>
-                    <li class="nav-item" role="presentation">
-                        <button
-                            class="nav-link"
-                            role="tab"
-                            id="product-tab-use"
-                            [attr.aria-selected]="activeTab === 'use'"
-                            aria-controls="product-panel-use"
-                            [class.active]="activeTab === 'use'"
-                            (click)="activeTab = 'use'"
-                            type="button"
-                        >
-                            <i-bs name="clipboard-check" class="me-2"></i-bs>
-                            Применение
-                        </button>
-                    </li>
+                    @if (!product.isManagedBundle || product.methodOfUse) {
+                        <li class="nav-item" role="presentation">
+                            <button
+                                class="nav-link"
+                                role="tab"
+                                id="product-tab-use"
+                                [attr.aria-selected]="activeTab === 'use'"
+                                aria-controls="product-panel-use"
+                                [class.active]="activeTab === 'use'"
+                                (click)="activeTab = 'use'"
+                                type="button"
+                            >
+                                <i-bs name="clipboard-check" class="me-2"></i-bs>
+                                Применение
+                            </button>
+                        </li>
+                    }
                 </ul>
                 <div class="tab-content">
                     <div
@@ -337,19 +351,21 @@
                             <p>{{ product.description || 'Описание товара будет добавлено позже.' }}</p>
                         </div>
                     </div>
-                    <div
-                        class="tab-pane fade"
-                        role="tabpanel"
-                        id="product-panel-composition"
-                        aria-labelledby="product-tab-composition"
-                        [class.show]="activeTab === 'composition'"
-                        [class.active]="activeTab === 'composition'"
-                    >
-                        <div class="content-wrapper">
-                            <h5 class="mb-3">Состав продукта</h5>
-                            <p>{{ product.composition || 'Информация о составе будет добавлена позже.' }}</p>
+                    @if (!product.isManagedBundle || product.composition) {
+                        <div
+                            class="tab-pane fade"
+                            role="tabpanel"
+                            id="product-panel-composition"
+                            aria-labelledby="product-tab-composition"
+                            [class.show]="activeTab === 'composition'"
+                            [class.active]="activeTab === 'composition'"
+                        >
+                            <div class="content-wrapper">
+                                <h5 class="mb-3">Состав продукта</h5>
+                                <p>{{ product.composition || 'Информация о составе будет добавлена позже.' }}</p>
+                            </div>
                         </div>
-                    </div>
+                    }
                     <div
                         class="tab-pane fade"
                         role="tabpanel"
@@ -370,25 +386,27 @@
                             </div>
                         </div>
                     </div>
-                    <div
-                        class="tab-pane fade"
-                        role="tabpanel"
-                        id="product-panel-use"
-                        aria-labelledby="product-tab-use"
-                        [class.show]="activeTab === 'use'"
-                        [class.active]="activeTab === 'use'"
-                    >
-                        <div class="content-wrapper">
-                            <h5 class="mb-3">Способ применения</h5>
-                            <p>{{ product.methodOfUse || 'Инструкция по применению будет добавлена позже.' }}</p>
+                    @if (!product.isManagedBundle || product.methodOfUse) {
+                        <div
+                            class="tab-pane fade"
+                            role="tabpanel"
+                            id="product-panel-use"
+                            aria-labelledby="product-tab-use"
+                            [class.show]="activeTab === 'use'"
+                            [class.active]="activeTab === 'use'"
+                        >
+                            <div class="content-wrapper">
+                                <h5 class="mb-3">Способ применения</h5>
+                                <p>{{ product.methodOfUse || 'Инструкция по применению будет добавлена позже.' }}</p>
+                            </div>
                         </div>
-                    </div>
+                    }
                 </div>
             </div>
         </div>
     }
 
-    @if (!loading && !error && product && (product.brand.manufacturer || product.brand.importer)) {
+    @if (!loading && !error && product && !product.isManagedBundle && (product.brand.manufacturer || product.brand.importer)) {
         <div class="product-legal-info">
             @if (product.brand.manufacturer) {
                 <span class="legal-item">

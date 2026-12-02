@@ -8,10 +8,17 @@ import { BundleItem } from '../models/product.model';
 export interface AdminBundle {
     productId: string;
     title: string;
+    priceCents?: number;
+    isActive?: boolean;
     items: BundleItem[];
 }
 
 type BundleItemInput = Pick<BundleItem, 'variantId' | 'quantity' | 'isGift'> & { name?: string };
+
+type AdminBundleInput = { items: BundleItemInput[] } & (
+    | (Pick<AdminBundle, 'title'> & Required<Pick<AdminBundle, 'priceCents' | 'isActive'>>)
+    | { title?: never }
+);
 
 @Injectable({ providedIn: 'root' })
 export class AdminBundleService {
@@ -28,9 +35,9 @@ export class AdminBundleService {
             .pipe(map(response => response.data));
     }
 
-    save(productId: string, items: BundleItemInput[]) {
+    save(productId: string, input: AdminBundleInput) {
         return this.http
-            .put<SingleResponse<AdminBundle>>(this.url + '/' + encodeURIComponent(productId), { items })
+            .put<SingleResponse<AdminBundle>>(this.url + '/' + encodeURIComponent(productId), input)
             .pipe(map(response => response.data));
     }
 }

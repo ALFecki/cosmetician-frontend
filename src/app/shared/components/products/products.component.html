@@ -73,19 +73,21 @@
                         @if (product.productType) {
                             <p class="product-type">{{ product.productType.title }}</p>
                         }
-                        <div class="product-variants">
-                            @for (variant of product.variants; track variant.id) {
-                                <button
-                                    type="button"
-                                    class="variant"
-                                    [class.active]="getSelectedVariantId(product) === variant.id"
-                                    [attr.aria-pressed]="getSelectedVariantId(product) === variant.id"
-                                    (click)="selectVariant(product, variant.id)"
-                                >
-                                    {{ variant.volume }} мл
-                                </button>
-                            }
-                        </div>
+                        @if (!product.isManagedBundle) {
+                            <div class="product-variants">
+                                @for (variant of product.variants; track variant.id) {
+                                    <button
+                                        type="button"
+                                        class="variant"
+                                        [class.active]="getSelectedVariantId(product) === variant.id"
+                                        [attr.aria-pressed]="getSelectedVariantId(product) === variant.id"
+                                        (click)="selectVariant(product, variant.id)"
+                                    >
+                                        {{ variant.volume }} мл
+                                    </button>
+                                }
+                            </div>
+                        }
                         <div class="product-bottom">
                             <div class="price-section" aria-live="polite">
                                 @if (product.isPriceHidden && !isPriceRevealed(product.id)) {

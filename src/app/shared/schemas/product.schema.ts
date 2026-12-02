@@ -3,7 +3,7 @@ import { ProductModel, ProductScopeModel, ProductTypeModel } from '../models/pro
 
 export type CreateProductSchema = Omit<
     ProductModel,
-    'id' | 'brand' | 'product' | 'createdAt' | 'updatedAt' | 'bundleItems' | 'bundleSeparatePriceCents'
+    'id' | 'brand' | 'product' | 'createdAt' | 'updatedAt' | 'isManagedBundle' | 'bundleItems' | 'bundleSeparatePriceCents'
 >;
 export type UpdateProductSchema = Partial<CreateProductSchema>;
 // export type FilterProductSchema = UpdateProductSchema & FilterOptions; // TODO: createdAt, updatedAt

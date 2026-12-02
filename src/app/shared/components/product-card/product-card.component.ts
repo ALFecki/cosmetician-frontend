@@ -109,14 +109,19 @@ export class ProductCardComponent implements OnInit, OnDestroy {
 
     prepareCharacteristics() {
         if (!this.product) return;
-        this.allCharacteristics = [
-            { label: 'Бренд', value: this.product.brand?.title || '—' },
-            { label: 'Категория', value: this.product.categories?.map(category => category.title).join(', ') || '—' },
-            { label: 'Объем', value: this.getSelectedVariantVolume() + ' мл' },
-            { label: 'Страна', value: this.product.countries.map(country => country.name).join(', ') || '—' },
-            { label: 'Тип продукта', value: this.product.productType.title || '—' },
-            { label: 'Назначение', value: this.product.productScopes?.map(scope => scope.title).join(', ') || '—' },
-        ].filter(c => c.value && c.value !== '—');
+        const category = { label: 'Категория', value: this.product.categories?.map(category => category.title).join(', ') || '—' };
+        const type = { label: 'Тип продукта', value: this.product.productType.title || '—' };
+        const characteristics = this.product.isManagedBundle
+            ? [category, type]
+            : [
+                  { label: 'Бренд', value: this.product.brand?.title || '—' },
+                  category,
+                  { label: 'Объем', value: this.getSelectedVariantVolume() + ' мл' },
+                  { label: 'Страна', value: this.product.countries.map(country => country.name).join(', ') || '—' },
+                  type,
+                  { label: 'Назначение', value: this.product.productScopes?.map(scope => scope.title).join(', ') || '—' },
+              ];
+        this.allCharacteristics = characteristics.filter(c => c.value && c.value !== '—');
         this.visibleCharacteristics = this.allCharacteristics.slice(0, 4);
         this.hiddenCharacteristics = this.allCharacteristics.slice(4);
     }

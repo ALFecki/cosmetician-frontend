@@ -206,4 +206,38 @@ describe('Rendered catalog filters and quick view', () => {
         fixture.detectChanges();
         expect(card.textContent).not.toContain('Выгода');
     });
+
+    it('shows a managed bundle without a choice of volumes', () => {
+        const dates = { createdAt: new Date('2026-01-01'), updatedAt: new Date('2026-01-01') };
+        const product = {
+            id: 'bundle',
+            title: 'Ежедневный уход',
+            fullTitle: 'Набор для ежедневного ухода',
+            description: '',
+            image: 'assets/images/products/no-image.png',
+            brandId: 'bundle-brand',
+            brand: { id: 'bundle-brand', title: 'SkViDerm', description: '', ...dates },
+            productScopeIds: [],
+            productScopes: [],
+            productTypeId: 'bundle-type',
+            productType: { id: 'bundle-type', title: 'Набор', description: '', ...dates },
+            categories: [],
+            countries: [],
+            promotions: [],
+            promoCodes: [],
+            isManagedBundle: true,
+            isDeleted: false,
+            variants: [
+                { id: 'offer', productId: 'bundle', price: 45, costPrice: 20, volume: 0, isDefault: true, isDeleted: false, ...dates },
+            ],
+            ...dates,
+        };
+        fixture.componentInstance.products$ = of([product]);
+        fixture.detectChanges();
+        const card: HTMLElement = fixture.nativeElement.querySelector('.product-card');
+
+        expect(card.querySelector('.product-type')?.textContent).toBe('Набор');
+        expect(card.querySelector('.price')?.textContent).toContain('45.00');
+        expect(card.querySelector('.variant')).toBeNull();
+    });
 });

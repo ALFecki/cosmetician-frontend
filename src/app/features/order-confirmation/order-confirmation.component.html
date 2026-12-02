@@ -492,7 +492,9 @@
                                                             >{{ item.quantity }} × {{ priceInfo.originalPrice | number: '1.2-2' }} р.</span
                                                         >
                                                     }
-                                                    <span class="item-volume">{{ item.variant.volume }} мл</span>
+                                                    <span class="item-volume">{{
+                                                        item.product.isManagedBundle ? 'Набор' : item.variant.volume + ' мл'
+                                                    }}</span>
                                                 </div>
                                             </div>
                                             <div class="item-total">{{ getItemTotal(item) | number: '1.2-2' }} р.</div>

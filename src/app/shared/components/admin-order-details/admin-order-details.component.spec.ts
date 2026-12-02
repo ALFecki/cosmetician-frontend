@@ -122,7 +122,7 @@ describe('Admin order details', () => {
         expect(page.querySelector<HTMLAnchorElement>('.order-navigation a')?.getAttribute('href')).toBe('/admin?section=orders');
     });
 
-    it('renders the saved composition of each order line after the live bundle changes', () => {
+    it('renders the saved composition and labels managed bundle lines separately from product volumes', () => {
         const product = {
             id: 'bundle',
             title: 'Набор ухода',
@@ -135,17 +135,27 @@ describe('Admin order details', () => {
             historicalPrice: 42,
             historicalCostPrice: 15,
         };
+        const managedOffer = { ...product, isManagedBundle: true };
         orderService.getById.and.returnValue(
             of({
                 status: 'success',
                 data: {
                     ...order,
-                    products: [{ ...line, bundleItems: [{ name: 'Пробник', volume: 5, quantity: 3, isGift: true }] }, line],
+                    products: [
+                        {
+                            ...line,
+                            product: managedOffer,
+                            variant: { ...line.variant, volume: 0 },
+                            bundleItems: [{ name: 'Пробник', volume: 5, quantity: 3, isGift: true }],
+                        },
+                        line,
+                    ],
                 },
             }),
         );
 
         const rows = openPage().querySelectorAll<HTMLTableRowElement>('.order-items tbody tr');
+        expect(rows[0].querySelector('.order-product-link + span')?.textContent?.trim()).toBe('Набор');
         expect(rows[0].textContent).toContain('Состав одного набора');
         expect(rows[0].textContent).toContain('Пробник');
         expect(rows[0].textContent).toContain('5 мл');
@@ -153,6 +163,7 @@ describe('Admin order details', () => {
         expect(rows[0].textContent).toContain('Подарок');
         expect(rows[0].textContent).toContain('84.00');
         expect(rows[1].textContent).not.toContain('Состав одного набора');
+        expect(rows[1].textContent).toContain('30 мл');
         expect(rows[0].textContent + rows[1].textContent).not.toContain('Новый подарок');
     });
 
