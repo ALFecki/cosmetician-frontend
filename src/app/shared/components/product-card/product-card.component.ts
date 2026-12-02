@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { Component, DestroyRef, inject, OnDestroy, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterModule } from '@angular/router';
+import { catchError, distinctUntilChanged, filter, map, of, switchMap } from 'rxjs';
 import { IconsModule } from '../../base/icons/icons.module';
 import { ProductModel, ProductVariantModel } from '../../models/product.model';
 import { PromotionModel } from '../../models/promotion.model';
@@ -11,6 +13,7 @@ import { ProductService } from '../../services/product.service';
 import { getBundleComparison } from '../../utils/bundle.utils';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
 import { getVariantPriceInfo, PriceInfo } from '../../utils/promotion.utils';
+import { BundleComparisonComponent } from '../bundle-items/bundle-comparison.component';
 import { BundleItemsComponent } from '../bundle-items/bundle-items.component';
 import { ProductCarouselComponent } from '../product-carousel/product-carousel.component';
 import { PromotionBadgeComponent } from '../promotion-badge/promotion-badge.component';
@@ -25,12 +28,14 @@ import { PromotionBadgeComponent } from '../promotion-badge/promotion-badge.comp
         IconsModule,
         ImageUrlPipe,
         BundleItemsComponent,
+        BundleComparisonComponent,
     ],
     templateUrl: './product-card.component.html',
     styleUrl: './product-card.component.scss',
 })
 export class ProductCardComponent implements OnInit, OnDestroy {
     protected readonly getBundleComparison = getBundleComparison;
+    private readonly destroyRef = inject(DestroyRef);
 
     product!: ProductModel;
     loading = true;
@@ -48,7 +53,6 @@ export class ProductCardComponent implements OnInit, OnDestroy {
 
     constructor(
         private route: ActivatedRoute,
-        private router: Router,
         private productService: ProductService,
         protected cartService: CartService,
         private authService: AuthService,
@@ -56,26 +60,33 @@ export class ProductCardComponent implements OnInit, OnDestroy {
     ) {}
 
     ngOnInit() {
-        let productId = '';
-        this.route.params.subscribe(params => {
-            productId = params['id'];
-        });
-
-        this.productService.getById(productId).subscribe({
-            next: data => {
-                this.product = data.data;
-                this.product.variants = this.product.variants.filter(v => !v.isDeleted);
-                if (this.product.variants && this.product.variants.length > 0) {
-                    this.selectedVariantId = this.product.variants[0].id;
+        this.route.paramMap
+            .pipe(
+                map(params => params.get('id')),
+                filter(id => id !== null),
+                distinctUntilChanged(),
+                switchMap(id => {
+                    this.loading = true;
+                    this.error = '';
+                    this.activeTab = 'desc';
+                    this.showAllCharacteristics = false;
+                    this.isPriceRevealed = false;
+                    this.clearPriceTimeout();
+                    return this.productService.getById(id).pipe(catchError(() => of(null)));
+                }),
+                takeUntilDestroyed(this.destroyRef),
+            )
+            .subscribe(response => {
+                this.loading = false;
+                if (!response) {
+                    this.error = 'Ошибка при загрузке продукта';
+                    return;
                 }
+                const variants = response.data.variants.filter(variant => !variant.isDeleted);
+                this.product = { ...response.data, variants };
+                this.selectedVariantId = variants[0]?.id;
                 this.prepareCharacteristics();
-                this.loading = false;
-            },
-            error: () => {
-                this.error = 'Ошибка при загрузке продукта';
-                this.loading = false;
-            },
-        });
+            });
     }
 
     selectVariant(variantId: string) {
@@ -139,10 +150,7 @@ export class ProductCardComponent implements OnInit, OnDestroy {
 
     revealPrice(): void {
         this.isPriceRevealed = true;
-
-        if (this.priceTimeout) {
-            clearTimeout(this.priceTimeout);
-        }
+        this.clearPriceTimeout();
 
         this.priceTimeout = setTimeout(() => {
             const priceElement = document.querySelector('.h3.price-revealed');
@@ -150,7 +158,7 @@ export class ProductCardComponent implements OnInit, OnDestroy {
                 priceElement.classList.remove('animate-reveal');
                 priceElement.classList.add('animate-hide');
 
-                setTimeout(() => {
+                this.priceTimeout = setTimeout(() => {
                     this.isPriceRevealed = false;
                     this.priceTimeout = null;
                 }, 400);
@@ -161,10 +169,14 @@ export class ProductCardComponent implements OnInit, OnDestroy {
         }, 5000);
     }
 
-    ngOnDestroy(): void {
+    private clearPriceTimeout(): void {
         if (this.priceTimeout) {
             clearTimeout(this.priceTimeout);
         }
         this.priceTimeout = null;
+    }
+
+    ngOnDestroy(): void {
+        this.clearPriceTimeout();
     }
 }

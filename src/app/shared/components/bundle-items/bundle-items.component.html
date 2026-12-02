@@ -4,7 +4,13 @@
         <ul class="bundle-list">
             @for (item of items; track $index) {
                 <li>
-                    {{ item.name }}
+                    @if (item.productId; as productId) {
+                        <a class="bundle-link" [routerLink]="['/product', productId]" (click)="followComponentLink($event)">
+                            {{ item.name }}
+                        </a>
+                    } @else {
+                        {{ item.name }}
+                    }
                     <span class="bundle-item-details">
                         @if (item.volume !== undefined && item.volume !== null) {
                             · {{ item.volume }} мл
@@ -17,21 +23,5 @@
                 </li>
             }
         </ul>
-        @if (comparison) {
-            <dl class="bundle-comparison">
-                <div>
-                    <dt>По отдельности</dt>
-                    <dd>{{ comparison.separateCents / 100 | number: '1.2-2' }} р.</dd>
-                </div>
-                <div>
-                    <dt>Цена набора</dt>
-                    <dd>{{ comparison.bundleCents / 100 | number: '1.2-2' }} р.</dd>
-                </div>
-                <div class="bundle-savings">
-                    <dt>Выгода</dt>
-                    <dd>{{ comparison.savingsCents / 100 | number: '1.2-2' }} р.</dd>
-                </div>
-            </dl>
-        }
     </div>
 }

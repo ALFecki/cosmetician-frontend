@@ -3,7 +3,6 @@ import { getVariantPriceInfo } from './promotion.utils';
 
 export interface BundleComparison {
     separateCents: number;
-    bundleCents: number;
     savingsCents: number;
 }
 
@@ -20,5 +19,5 @@ export function getBundleComparison(
     const price = getVariantPriceInfo(variant, product.promotions);
     const bundleCents = Math.round((price.discountedPrice ?? price.originalPrice) * 100);
     const savingsCents = separateCents - bundleCents;
-    return savingsCents > 0 ? { separateCents, bundleCents, savingsCents } : undefined;
+    return savingsCents > 0 ? { separateCents, savingsCents } : undefined;
 }

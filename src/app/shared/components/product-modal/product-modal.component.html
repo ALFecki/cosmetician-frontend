@@ -9,7 +9,8 @@
                 </button>
             </div>
         } @else {
-            <div class="modal-price price-revealed animate-reveal">
+            @let comparison = getBundleComparison(selectedProduct, getSelectedVariant(), isPriceRevealed);
+            <div class="modal-price price-revealed animate-reveal" [class.modal-bundle-price]="comparison">
                 <span class="price-label">Цена:</span>
                 @let priceInfo = getSelectedVariantPriceInfo();
                 @if (priceInfo.hasDiscount) {
@@ -20,6 +21,9 @@
                     </div>
                 } @else {
                     <span class="price-value">{{ priceInfo.originalPrice | number: '1.2-2' }} р.</span>
+                }
+                @if (comparison) {
+                    <app-bundle-comparison [comparison]="comparison" />
                 }
             </div>
         }
@@ -98,10 +102,7 @@
         </div>
     </div>
 
-    <app-bundle-items
-        [items]="selectedProduct?.bundleItems ?? undefined"
-        [comparison]="getBundleComparison(selectedProduct, getSelectedVariant(), isPriceRevealed)"
-    />
+    <app-bundle-items [items]="selectedProduct?.bundleItems ?? undefined" (componentLinkOpened)="closeModal()" />
 
     @if (selectedProduct?.description || selectedProduct?.methodOfUse) {
         <div class="info-tabs">

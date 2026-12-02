@@ -12,9 +12,9 @@
             <button type="button" class="btn btn-light" (click)="loadDetail()">Повторить</button>
         </div>
     } @else {
-        @if (details; as fields) {
-            <fieldset class="surface editor" [disabled]="saving">
-                <legend>Шаг 1. Название и цена</legend>
+        <fieldset class="surface editor" [disabled]="saving">
+            <legend>{{ details ? 'Шаг 1. Название, цена и фото' : 'Настройки витрины' }}</legend>
+            @if (details; as fields) {
                 <div class="bundle-details">
                     <label class="item-name" for="bundle-title">
                         Название набора
@@ -62,8 +62,47 @@
                     />
                     Показывать на витрине
                 </label>
-            </fieldset>
-        }
+            }
+            <label class="bundle-visibility">
+                <input
+                    #hidden
+                    id="bundle-price-hidden"
+                    class="form-check-input"
+                    type="checkbox"
+                    aria-describedby="bundle-price-hidden-hint"
+                    [checked]="priceHidden"
+                    (change)="priceHidden = hidden.checked; markDirty()"
+                />
+                Скрыть цену
+            </label>
+            <p id="bundle-price-hidden-hint" class="muted mb-0">Покупатель увидит цену и выгоду после нажатия «Узнать цену».</p>
+            <div class="bundle-photo">
+                @if (photoPreview || target.image) {
+                    <img width="112" height="112" [src]="photoPreview || (target.image | imageUrl)" alt="Фото набора" />
+                }
+                <div>
+                    <label class="form-label" for="bundle-photo">Фото набора</label>
+                    <input
+                        #photo
+                        id="bundle-photo"
+                        class="form-control"
+                        type="file"
+                        aria-describedby="bundle-photo-hint"
+                        [accept]="allowedPhotos"
+                        (change)="selectPhoto(photo)"
+                    />
+                    <small id="bundle-photo-hint" class="muted">JPG, PNG, GIF или WebP до 50 МБ.</small>
+                    @if (photoPreview) {
+                        <div>
+                            <button type="button" class="btn btn-light mt-2" (click)="clearPhoto()">Отменить замену фото</button>
+                        </div>
+                    }
+                </div>
+            </div>
+            @if (photoError) {
+                <p class="alert alert-danger save-error" role="alert">{{ photoError }}</p>
+            }
+        </fieldset>
         <fieldset class="surface editor" [disabled]="saving">
             <legend>{{ details ? 'Шаг 2. Добавьте товары и подарки' : 'Добавьте товары и подарки' }}</legend>
             @if (canAdd) {
@@ -227,7 +266,7 @@
                     {{ details ? 'Сохранить набор' : 'Сохранить состав' }}
                 </button>
                 @if (saving) {
-                    <span class="muted" role="status">Сохранение…</span>
+                    <span class="muted" role="status">{{ uploadingPhoto ? 'Загружаем фото…' : 'Сохранение…' }}</span>
                 }
                 @if (saved) {
                     <span class="muted" role="status">{{ details ? 'Набор сохранён.' : 'Состав сохранён.' }}</span>

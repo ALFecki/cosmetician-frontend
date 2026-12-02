@@ -1,6 +1,9 @@
+import { NgZone } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, NavigationEnd, provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { NgbModal, NgbModalConfig } from '@ng-bootstrap/ng-bootstrap';
+import { filter, firstValueFrom, of, Subject } from 'rxjs';
 import { ProductModel } from '../../models/product.model';
 import { AuthService } from '../../services/auth.service';
 import { CartService } from '../../services/cart.service';
@@ -47,6 +50,20 @@ const bundle: ProductModel = {
     ],
     bundleSeparatePriceCents: 4800,
 };
+const managedBundle = {
+    ...bundle,
+    isManagedBundle: true,
+    isPriceHidden: false,
+    brand: { ...bundle.brand, title: 'SkViDerm' },
+    productType: { ...bundle.productType, title: 'Набор' },
+    variants: [{ ...variantFields, id: 'offer', price: 412.4, volume: 0 }],
+    bundleItems: [
+        { variantId: 'cream-variant', productId: 'cream', name: 'Крем', volume: 30, quantity: 2, isGift: false },
+        { variantId: 'serum-variant', productId: 'serum', name: 'Сыворотка', volume: 15, quantity: 1, isGift: true },
+        { name: 'Косметичка', quantity: 1, isGift: true },
+    ],
+    bundleSeparatePriceCents: 51540,
+};
 
 describe('Rendered product bundles', () => {
     let routeProduct: ProductModel;
@@ -59,7 +76,7 @@ describe('Rendered product bundles', () => {
             imports: [ProductCardComponent, ProductModalComponent],
             providers: [
                 provideRouter([]),
-                { provide: ActivatedRoute, useValue: { params: of({ id: bundle.id }) } },
+                { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: bundle.id })) } },
                 {
                     provide: ProductService,
                     useValue: {
@@ -106,7 +123,6 @@ describe('Rendered product bundles', () => {
             fixture.detectChanges();
             const comparison = page.querySelector('.bundle-comparison');
             expect(comparison?.textContent).toMatch(/По отдельности\s*48\.00 р\./);
-            expect(comparison?.textContent).toMatch(/Цена набора\s*36\.00 р\./);
             expect(comparison?.textContent).toMatch(/Выгода\s*12\.00 р\./);
             const variants = page.querySelectorAll<HTMLButtonElement>(variantSelector);
             variants[1].click();
@@ -118,14 +134,6 @@ describe('Rendered product bundles', () => {
         });
 
         it(`labels a managed bundle in the ${view} without a product volume`, () => {
-            const managedBundle = {
-                ...bundle,
-                isManagedBundle: true,
-                isPriceHidden: false,
-                brand: { ...bundle.brand, title: 'SkViDerm' },
-                productType: { ...bundle.productType, title: 'Набор' },
-                variants: [{ ...bundle.variants[0], id: 'offer', volume: 0 }],
-            };
             const fixture = render(managedBundle);
             if (fixture.componentInstance instanceof ProductModalComponent) fixture.componentInstance.selectedVariantId = null;
             fixture.detectChanges();
@@ -137,12 +145,138 @@ describe('Rendered product bundles', () => {
             expect(page.querySelector('a[href^="/brand/"]')).toBeNull();
             expect(page.textContent).not.toMatch(/Нет информации о составе|Информация о составе будет добавлена позже/);
             expect(page.querySelector('app-bundle-items')?.textContent).toContain('30 мл');
-            expect(page.querySelector('.bundle-comparison')?.textContent).toMatch(/Выгода\s*12\.00 р\./);
 
             Array.from(page.querySelectorAll<HTMLButtonElement>('button'))
                 .find(button => /в корзину/i.test(button.textContent ?? ''))
                 ?.click();
             expect(addProductToCart).toHaveBeenCalledOnceWith('offer');
         });
+
+        for (const isPriceHidden of [false, true]) {
+            it(`shows links and a ${isPriceHidden ? 'revealable' : 'visible'} price and savings in the ${view}`, () => {
+                const fixture = render({ ...managedBundle, isPriceHidden });
+                fixture.detectChanges();
+                const page: HTMLElement = fixture.nativeElement;
+                const price = page.querySelector(view === 'full route' ? '.price-block' : '.modal-header');
+                const composition = page.querySelector('app-bundle-items');
+                const links = Array.from(composition?.querySelectorAll('a') ?? []);
+                expect(links.map(link => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
+                    ['Крем', '/product/cream'],
+                    ['Сыворотка', '/product/serum'],
+                ]);
+                expect(composition?.textContent).toContain('Косметичка');
+
+                const reveal = Array.from(price?.querySelectorAll('button') ?? []).find(button =>
+                    button.textContent?.includes('Узнать цену'),
+                );
+                if (isPriceHidden) {
+                    expect(reveal).toBeDefined();
+                    expect(price?.textContent).not.toMatch(/412\.40|515\.40|103\.00|Выгода/);
+                    reveal?.click();
+                    fixture.detectChanges();
+                } else {
+                    expect(reveal).toBeUndefined();
+                }
+
+                expect(price?.textContent).toMatch(/412\.40\s*р\./);
+                expect(price?.querySelector('.bundle-comparison')?.textContent).toMatch(/По отдельности\s*515\.40 р\./);
+                expect(price?.querySelector('.bundle-comparison')?.textContent).toMatch(/Выгода\s*103\.00 р\./);
+                expect(composition?.querySelector('.bundle-comparison')).toBeNull();
+            });
+        }
     }
+});
+
+describe('Bundle component navigation', () => {
+    let pendingCream: Subject<{ data: ProductModel }>;
+
+    beforeEach(() => {
+        pendingCream = new Subject();
+        const serum: ProductModel = {
+            ...bundle,
+            id: 'serum',
+            title: 'Сыворотка',
+            fullTitle: 'Сыворотка',
+            variants: [{ ...variantFields, id: 'serum-variant', productId: 'serum', price: 140, volume: 15, isDefault: true }],
+            bundleItems: undefined,
+            bundleSeparatePriceCents: undefined,
+        };
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([{ path: 'product/:id', component: ProductCardComponent }]),
+                {
+                    provide: ProductService,
+                    useValue: {
+                        getById: (id: string) => {
+                            if (id === 'cream') return pendingCream;
+                            return of({ data: id === 'bundle' ? { ...managedBundle, isPriceHidden: true } : serum });
+                        },
+                        getAll: () => of({ data: [], length: 0 }),
+                    },
+                },
+                { provide: AuthService, useValue: {} },
+                { provide: CartService, useValue: { addingVariantId: () => null } },
+                { provide: LoginModalService, useValue: {} },
+            ],
+        });
+        TestBed.inject(NgbModalConfig).animation = false;
+    });
+
+    async function followLink(link: HTMLAnchorElement) {
+        const navigation = firstValueFrom(TestBed.inject(Router).events.pipe(filter(event => event instanceof NavigationEnd)));
+        link.click();
+        await navigation;
+    }
+
+    it('loads the selected component within the same route and ignores the replaced request', async () => {
+        const harness = await RouterTestingHarness.create('/product/bundle');
+        const page = harness.routeNativeElement!;
+        Array.from(page.querySelectorAll('button'))
+            .find(button => button.textContent?.includes('Узнать цену'))
+            ?.click();
+        harness.detectChanges();
+        expect(page.textContent).toContain('412.40');
+        const cream = page.querySelector<HTMLAnchorElement>('app-bundle-items a[href="/product/cream"]');
+        expect(cream).not.toBeNull();
+        if (!cream) return;
+
+        await followLink(cream);
+        harness.detectChanges();
+        expect(page.textContent).toContain('Загружаем информацию о товаре');
+        expect(page.querySelector('h1')).toBeNull();
+
+        await harness.navigateByUrl('/product/serum');
+        pendingCream.next({ data: { ...bundle, id: 'cream', fullTitle: 'Крем' } });
+        harness.detectChanges();
+        expect(page.querySelector('h1')?.textContent?.trim()).toBe('Сыворотка');
+        expect(page.textContent).toContain('Узнать цену');
+        expect(page.textContent).not.toContain('412.40');
+    });
+
+    it('keeps quick view open on modified clicks and closes it on ordinary navigation', async () => {
+        const harness = await RouterTestingHarness.create('/product/bundle');
+        const modal = TestBed.inject(NgbModal);
+        TestBed.inject(NgZone).run(() => {
+            const dialog = modal.open(ProductModalComponent);
+            dialog.componentInstance.selectedProduct = managedBundle;
+        });
+        try {
+            await harness.fixture.whenStable();
+            const serum = document.querySelector<HTMLAnchorElement>('ngb-modal-window app-bundle-items a[href="/product/serum"]');
+            expect(serum).not.toBeNull();
+            if (!serum) return;
+
+            serum.addEventListener('click', event => event.preventDefault(), { once: true });
+            serum.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+            expect(modal.hasOpenModals()).toBeTrue();
+            expect(TestBed.inject(Router).url).toBe('/product/bundle');
+
+            await followLink(serum);
+            harness.detectChanges();
+            expect(modal.hasOpenModals()).toBeFalse();
+            expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('Сыворотка');
+        } finally {
+            modal.dismissAll();
+        }
+    });
 });
