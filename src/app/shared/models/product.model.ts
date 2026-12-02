@@ -4,6 +4,14 @@ import { CountryModel } from './country.model';
 import { PromocodeModel } from './promocode.model';
 import { PromotionModel } from './promotion.model';
 
+export interface BundleItem {
+    variantId?: string;
+    name: string;
+    volume?: number;
+    quantity: number;
+    isGift: boolean;
+}
+
 export interface ProductModel {
     id: string;
     title: string;
@@ -28,6 +36,8 @@ export interface ProductModel {
     variants: ProductVariantModel[];
 
     isPriceHidden?: boolean;
+    bundleItems?: BundleItem[];
+    bundleSeparatePriceCents?: number;
 
     isDeleted: boolean;
     createdAt: Date;

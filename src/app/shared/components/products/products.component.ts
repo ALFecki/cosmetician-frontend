@@ -24,6 +24,7 @@ import { AuthService } from '../../services/auth.service';
 import { CartService } from '../../services/cart.service';
 import { LoginModalService } from '../../services/login-modal.service';
 import { ProductService } from '../../services/product.service';
+import { getBundleComparison } from '../../utils/bundle.utils';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
 import { getVariantPriceInfo, PriceInfo } from '../../utils/promotion.utils';
 import { PaginationComponent } from '../pagination/pagination.component';
@@ -38,6 +39,8 @@ import { ProductModalComponent } from '../product-modal/product-modal.component'
     styleUrl: './products.component.scss',
 })
 export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
+    protected readonly getBundleComparison = getBundleComparison;
+
     products$!: Observable<ProductModel[]>;
     @Input() categoryId: string | undefined;
     @Input() brandId: string | undefined;

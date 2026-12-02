@@ -182,4 +182,28 @@ describe('Rendered catalog filters and quick view', () => {
         expect(card.querySelector('.price')?.textContent).toContain('20.00');
         expect(card.querySelector('.discount-badge')).toBeNull();
     });
+
+    it('shows bundle savings for the selected variant only after its price is revealed', () => {
+        const product = {
+            id: 'bundle',
+            title: 'Набор',
+            isPriceHidden: true,
+            bundleItems: [{ variantId: 'item', name: 'Крем', volume: 30, quantity: 2, isGift: false }],
+            bundleSeparatePriceCents: 4800,
+            variants: [
+                { id: 'small', price: 45, volume: 30, promotionPrice: { finalCents: 3880, savingCents: 620, promotionId: 'offer' } },
+                { id: 'large', price: 48, volume: 60 },
+            ],
+        } as ProductModel;
+        fixture.componentInstance.products$ = of([product]);
+        fixture.detectChanges();
+        const card: HTMLElement = fixture.nativeElement.querySelector('.product-card');
+        expect(card.textContent).not.toContain('Выгода');
+        card.querySelector<HTMLButtonElement>('.reveal-price')?.click();
+        fixture.detectChanges();
+        expect(card.textContent).toContain('Выгода 9.20 BYN');
+        card.querySelectorAll<HTMLButtonElement>('.variant')[1].click();
+        fixture.detectChanges();
+        expect(card.textContent).not.toContain('Выгода');
+    });
 });

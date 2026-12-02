@@ -103,6 +103,13 @@
                                         } @else {
                                             <span class="price">{{ priceInfo.originalPrice | number: '1.2-2' }} <small>BYN</small></span>
                                         }
+                                        @let comparison =
+                                            getBundleComparison(product, getSelectedVariant(product), isPriceRevealed(product.id));
+                                        @if (comparison) {
+                                            <span class="bundle-savings"
+                                                >Выгода {{ comparison.savingsCents / 100 | number: '1.2-2' }} BYN</span
+                                            >
+                                        }
                                     </div>
                                 }
                             </div>

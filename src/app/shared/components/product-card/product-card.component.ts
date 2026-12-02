@@ -8,18 +8,30 @@ import { AuthService } from '../../services/auth.service';
 import { CartService } from '../../services/cart.service';
 import { LoginModalService } from '../../services/login-modal.service';
 import { ProductService } from '../../services/product.service';
+import { getBundleComparison } from '../../utils/bundle.utils';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
 import { getVariantPriceInfo, PriceInfo } from '../../utils/promotion.utils';
+import { BundleItemsComponent } from '../bundle-items/bundle-items.component';
 import { ProductCarouselComponent } from '../product-carousel/product-carousel.component';
 import { PromotionBadgeComponent } from '../promotion-badge/promotion-badge.component';
 
 @Component({
     selector: 'app-product-card',
-    imports: [CommonModule, RouterModule, ProductCarouselComponent, PromotionBadgeComponent, IconsModule, ImageUrlPipe],
+    imports: [
+        CommonModule,
+        RouterModule,
+        ProductCarouselComponent,
+        PromotionBadgeComponent,
+        IconsModule,
+        ImageUrlPipe,
+        BundleItemsComponent,
+    ],
     templateUrl: './product-card.component.html',
     styleUrl: './product-card.component.scss',
 })
 export class ProductCardComponent implements OnInit, OnDestroy {
+    protected readonly getBundleComparison = getBundleComparison;
+
     product!: ProductModel;
     loading = true;
     error = '';

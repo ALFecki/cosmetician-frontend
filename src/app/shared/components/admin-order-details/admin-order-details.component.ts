@@ -14,6 +14,7 @@ import { OrderService } from '../../services/order.service';
 import { PersonService } from '../../services/person.service';
 import { ToastService } from '../../services/toast.service';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
+import { BundleItemsComponent } from '../bundle-items/bundle-items.component';
 import { ProductModalComponent } from '../product-modal/product-modal.component';
 import { adminOrderStatuses, adminOrderStatusLabel } from './admin-order-status';
 
@@ -41,7 +42,7 @@ const paymentStatuses: Record<string, string> = {
     selector: 'app-admin-order-details',
     templateUrl: './admin-order-details.component.html',
     styleUrl: './admin-order-details.component.scss',
-    imports: [CommonModule, FormsModule, RouterLink, ImageUrlPipe, IconsModule],
+    imports: [CommonModule, FormsModule, RouterLink, ImageUrlPipe, IconsModule, BundleItemsComponent],
 })
 export class AdminOrderDetailsComponent implements OnInit {
     @Input() orderId?: string;

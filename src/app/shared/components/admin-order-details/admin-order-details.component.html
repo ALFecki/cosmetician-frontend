@@ -83,6 +83,7 @@
                                                     @if (item.variant.volume) {
                                                         <span>{{ item.variant.volume }} мл</span>
                                                     }
+                                                    <app-bundle-items [items]="item.bundleItems" heading="Состав одного набора" />
                                                 </div>
                                             </div>
                                         </td>

@@ -1,0 +1,221 @@
+@if (target) {
+    <button type="button" class="btn btn-link back-link" [disabled]="saving" (click)="close()">К списку наборов</button>
+}
+<h1>{{ target?.title || 'Наборы' }}</h1>
+
+<details class="surface guide">
+    <summary>Как создать набор</summary>
+    <ol>
+        <li>
+            В разделе «Товары» создайте карточку набора или используйте существующую. Во вкладке «Цены и объёмы» задайте цену покупки и её
+            видимость.
+        </li>
+        <li>Найдите карточку здесь, добавьте товары с нужными объёмами и укажите количество каждой позиции.</li>
+        <li>Отметьте бесплатные позиции как «Подарок». Пробник без карточки добавьте вручную. Нажмите «Сохранить состав».</li>
+    </ol>
+    <p>
+        <strong>Пример.</strong> Пенка 100 мл за 35 BYN, крем 50 мл за 45 BYN и пробник в подарок. Если набор стоит 72 BYN, покупатель
+        увидит «По отдельности 80 BYN» и «Выгода 8 BYN».
+    </p>
+    <p class="muted">
+        Сравнение учитывает количество и актуальные цены со скидками. Оно появляется, если все основные позиции выбраны из каталога,
+        доступны с открытой ценой и набор стоит дешевле. Если цена самого набора скрыта, покупатель увидит сравнение после нажатия «Узнать
+        цену».
+    </p>
+</details>
+
+@if (target) {
+    @if (loadingDetail) {
+        <p role="status">Загружаем состав…</p>
+    } @else if (items === null) {
+        <div class="alert alert-danger actions" role="alert">
+            <span>Не удалось загрузить состав набора.</span>
+            <button type="button" class="btn btn-light" (click)="loadDetail()">Повторить</button>
+        </div>
+    } @else {
+        <fieldset class="surface editor" [disabled]="saving">
+            <legend>
+                Состав набора <small class="muted">{{ items.length }} из {{ maxItems }}</small>
+            </legend>
+            @if (items.length) {
+                <ol class="item-list">
+                    @for (item of items; track $index; let index = $index) {
+                        <li>
+                            <div class="item-row">
+                                @if (item.variantId) {
+                                    <span class="item-name">
+                                        {{ item.name }}
+                                        @if (item.volume !== undefined) {
+                                            <small class="muted">{{ item.volume }} мл</small>
+                                        }
+                                    </span>
+                                } @else {
+                                    <label class="item-name">
+                                        Название
+                                        <input
+                                            #name
+                                            class="form-control"
+                                            [id]="'bundle-name-' + index"
+                                            [value]="item.name"
+                                            [attr.aria-invalid]="!validName(item.name)"
+                                            maxlength="320"
+                                            placeholder="Например, пробник крема"
+                                            (input)="item.name = name.value; markDirty()"
+                                        />
+                                        @if (item.name && !validName(item.name)) {
+                                            <small class="muted">Укажите название до 160 символов.</small>
+                                        }
+                                    </label>
+                                }
+                                <label>
+                                    Количество
+                                    <input
+                                        #quantity
+                                        class="form-control"
+                                        [id]="'bundle-quantity-' + index"
+                                        type="number"
+                                        inputmode="numeric"
+                                        [value]="item.quantity"
+                                        [attr.aria-invalid]="!validQuantity(item.quantity)"
+                                        min="1"
+                                        max="99"
+                                        step="1"
+                                        required
+                                        (input)="item.quantity = quantity.valueAsNumber; markDirty()"
+                                    />
+                                    @if (!validQuantity(item.quantity)) {
+                                        <small class="muted d-block">Целое от 1 до 99.</small>
+                                    }
+                                </label>
+                                <label class="gift">
+                                    <input
+                                        #gift
+                                        class="form-check-input"
+                                        type="checkbox"
+                                        [checked]="item.isGift"
+                                        (change)="item.isGift = gift.checked; markDirty()"
+                                    />
+                                    Подарок
+                                </label>
+                                <button
+                                    type="button"
+                                    class="btn btn-light"
+                                    [attr.aria-label]="'Убрать позицию ' + (index + 1)"
+                                    (click)="remove(index)"
+                                >
+                                    Убрать
+                                </button>
+                            </div>
+                        </li>
+                    }
+                </ol>
+            } @else {
+                <p class="muted">Добавьте товары или позиции вручную.</p>
+            }
+            @if (canAdd) {
+                <ng-container *ngTemplateOutlet="searchProducts"></ng-container>
+            }
+            <div class="actions">
+                <button type="button" class="btn btn-light" [disabled]="!canAdd" (click)="addManual()">Добавить позицию вручную</button>
+                <button type="button" class="btn btn-primary" [disabled]="!canSave" (click)="save()">Сохранить состав</button>
+                @if (saving) {
+                    <span class="muted" role="status">Сохранение…</span>
+                }
+                @if (saved) {
+                    <span class="muted" role="status">Состав сохранён.</span>
+                }
+            </div>
+            @if (saveError) {
+                <p class="alert alert-danger save-error" role="alert">{{ saveError }}</p>
+            }
+        </fieldset>
+    }
+} @else {
+    <fieldset class="surface editor" [disabled]="loadingList">
+        <ng-container *ngTemplateOutlet="searchProducts"></ng-container>
+    </fieldset>
+    @if (loadingList) {
+        <p role="status">Загружаем наборы…</p>
+    } @else if (listError) {
+        <div class="alert alert-danger actions" role="alert">
+            <span>Не удалось загрузить наборы.</span>
+            <button type="button" class="btn btn-light" (click)="loadList()">Повторить</button>
+        </div>
+    }
+    @if (!loadingList && !listError && !bundles.length) {
+        <p class="muted">Наборов пока нет.</p>
+    } @else if (bundles.length) {
+        <ul class="surface bundle-list list-unstyled" aria-label="Сохранённые наборы">
+            @for (bundle of bundles; track bundle.productId) {
+                <li>
+                    <button class="btn btn-light result" type="button" [attr.aria-label]="bundle.title" (click)="open(bundle)">
+                        <span>{{ bundle.title }}</span>
+                        <small class="muted">Позиций: {{ bundle.items.length }}</small>
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+}
+
+<ng-template #searchProducts>
+    <div class="product-search">
+        <label for="bundle-product-search">{{ target ? 'Добавить товар в состав' : 'Найти карточку для набора' }}</label>
+        <input
+            id="bundle-product-search"
+            class="form-control"
+            type="search"
+            maxlength="120"
+            placeholder="Название или бренд"
+            [formControl]="search"
+        />
+        @if (searchError) {
+            <p class="muted" role="alert">Не удалось найти товары. Попробуйте изменить запрос.</p>
+        } @else if (matches === null) {
+            <p class="muted" role="status">Ищем товары…</p>
+        } @else if (loadingVariants) {
+            <p class="muted" role="status">Загружаем варианты…</p>
+        } @else if (variants.length) {
+            <div class="actions">
+                <strong>{{ variantProductName }}</strong>
+                @for (variant of variants; track variant.id) {
+                    <button
+                        type="button"
+                        class="btn btn-light"
+                        [disabled]="!canAdd"
+                        [attr.aria-label]="'Добавить ' + variant.volume + ' мл'"
+                        (click)="addVariant(variant)"
+                    >
+                        {{ variant.volume }} мл
+                    </button>
+                }
+            </div>
+        } @else if (matches.length) {
+            @if (variantMessage) {
+                <p class="muted" role="status">{{ variantMessage }}</p>
+            }
+            <ul class="matches list-unstyled" aria-label="Результаты поиска">
+                @for (product of matches; track product.id) {
+                    <li>
+                        <button
+                            type="button"
+                            class="btn btn-light result"
+                            [disabled]="!!target && !canUseComponent(product.id)"
+                            [attr.aria-label]="productTitle(product)"
+                            (click)="choose(product)"
+                        >
+                            <span
+                                >{{ productTitle(product) }} <small class="muted d-block">{{ product.brandTitle }}</small></span
+                            >
+                            @if (target && !canUseComponent(product.id)) {
+                                <small class="muted">Набор</small>
+                            }
+                        </button>
+                    </li>
+                }
+            </ul>
+        } @else if (search.value.trim()) {
+            <p class="muted" role="status">Товары не найдены.</p>
+        }
+    </div>
+</ng-template>

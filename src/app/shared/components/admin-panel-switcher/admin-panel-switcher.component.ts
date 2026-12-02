@@ -29,6 +29,7 @@ import { ToastService } from '../../services/toast.service';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
 import { AdminArticlesComponent } from '../admin-articles/admin-articles.component';
 import { AdminBannersComponent } from '../admin-banners/admin-banners.component';
+import { AdminBundlesComponent } from '../admin-bundles/admin-bundles.component';
 import { AdminCatalogPricesComponent } from '../admin-catalog-prices/admin-catalog-prices.component';
 import { AdminCollectionsComponent } from '../admin-collections/admin-collections.component';
 import { AdminOrdersComponent } from '../admin-orders/admin-orders.component';
@@ -83,6 +84,7 @@ interface ModelConfig {
         StatisticsComponent,
         AdminArticlesComponent,
         AdminBannersComponent,
+        AdminBundlesComponent,
         AdminCatalogPricesComponent,
         AdminCollectionsComponent,
         AdminOrdersComponent,
@@ -101,6 +103,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
     @ViewChild(AdminArticlesComponent) private adminArticles?: AdminArticlesComponent;
     @ViewChild(AdminBannersComponent) private adminBanners?: AdminBannersComponent;
     @ViewChild(AdminCollectionsComponent) private adminCollections?: AdminCollectionsComponent;
+    @ViewChild(AdminBundlesComponent) private adminBundles?: AdminBundlesComponent;
 
     availableModels = [
         { key: 'orders', title: 'Заказы' },
@@ -115,8 +118,14 @@ export class AdminPanelSwitcherComponent implements OnInit {
             title: 'Магазин',
             items: [
                 { key: 'orders', title: 'Заказы', icon: 'bag-check' },
-                { key: 'products', title: 'Товары', icon: 'box-seam' },
                 { key: 'users', title: 'Клиенты', icon: 'person' },
+            ],
+        },
+        {
+            title: 'Каталог',
+            items: [
+                { key: 'products', title: 'Товары', icon: 'box-seam' },
+                { key: 'bundles', title: 'Наборы', icon: 'bag-plus' },
             ],
         },
         {
@@ -622,6 +631,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
 
     getCurrentModelTitle(): string {
         if (this.currentModel === 'articles') return 'Статьи';
+        if (this.currentModel === 'bundles') return 'Наборы';
         if (this.currentModel === 'collections') return 'Подборки';
         if (this.currentModel === 'banners') return 'Баннеры';
         return this.currentModel === 'settings' ? 'Настройки' : this.currentModelConfig?.title || '';
@@ -637,7 +647,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
 
     get hasList(): boolean {
         return (
-            !['statistics', 'orders', 'settings', 'articles', 'collections', 'banners'].includes(this.currentModel) &&
+            !['statistics', 'orders', 'settings', 'articles', 'bundles', 'collections', 'banners'].includes(this.currentModel) &&
             (this.currentModel !== 'promotions' || this.legacyPromotions)
         );
     }
@@ -712,6 +722,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
         if (this.currentModel === 'promotions' && this.adminPromotions && !this.adminPromotions.canLeave()) return false;
         if (this.currentModel === 'articles' && this.adminArticles && !this.adminArticles.canLeave()) return false;
         if (this.currentModel === 'collections' && this.adminCollections && !this.adminCollections.canLeave()) return false;
+        if (this.currentModel === 'bundles' && this.adminBundles && !this.adminBundles.canLeave()) return false;
         if (this.currentModel === 'banners' && this.adminBanners && !this.adminBanners.canLeave()) return false;
         if (
             this.saving ||
@@ -735,6 +746,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
             this.adminPromotions?.hasPendingChanges ||
             this.adminArticles?.hasPendingChanges ||
             this.adminCollections?.hasPendingChanges ||
+            this.adminBundles?.hasPendingChanges ||
             this.adminBanners?.hasPendingChanges ||
             this.adminCatalogPrices?.applying
         ) {
