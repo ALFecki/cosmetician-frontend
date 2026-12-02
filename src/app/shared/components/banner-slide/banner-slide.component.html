@@ -1,0 +1,72 @@
+@let slide = banner();
+@let device = previewDevice();
+@let image = (device && previewImage()) || (slide.image | imageUrl);
+<section
+    class="banner-slide"
+    [class.hero]="welcome()"
+    [class.phone-preview]="device === 'phone'"
+    [class.desktop-preview]="device === 'desktop'"
+>
+    @if (welcome()) {
+        <div class="hero-copy">
+            <p class="sf-eyebrow">SkViDerm · осознанный уход</p>
+            @if (slide.title) {
+                <h2 [ngStyle]="styles().title">
+                    {{ titleLines()[0] }}
+                    @if (titleLines().length > 1) {
+                        <br /><em>{{ titleLines().slice(1).join('\n') }}</em>
+                    }
+                </h2>
+            }
+            @if (slide.subtitle) {
+                <p class="hero-description banner-subtitle" [ngStyle]="styles().subtitle">{{ slide.subtitle }}</p>
+            }
+            <div class="hero-actions">
+                <ng-container *ngTemplateOutlet="primaryAction" />
+                @if (device) {
+                    <span class="sf-text-link">Нужна консультация</span>
+                } @else {
+                    <button type="button" class="sf-text-link" (click)="consultation.emit()">Нужна консультация</button>
+                }
+            </div>
+        </div>
+        <div class="hero-image">
+            <img
+                [src]="image"
+                alt=""
+                width="1200"
+                height="800"
+                [attr.loading]="device || first() ? 'eager' : 'lazy'"
+                [attr.fetchpriority]="!device && first() ? 'high' : null"
+            />
+            <span>Больше внимания к себе</span>
+        </div>
+    } @else {
+        @if (device) {
+            <div class="preview-background" aria-hidden="true" [style.background-image]="'url(' + image + ')'"></div>
+        }
+        <img class="slide-image" [src]="image" [alt]="slide.title" />
+        <div class="slide-content">
+            <p class="sf-eyebrow">Внимание к вашему уходу</p>
+            <h2 [ngStyle]="styles().title">{{ slide.title }}</h2>
+            <p class="banner-subtitle" [ngStyle]="styles().subtitle">{{ slide.subtitle }}</p>
+            <ng-container *ngTemplateOutlet="primaryAction" />
+        </div>
+    }
+</section>
+
+<ng-template #primaryAction>
+    @if (slide.buttonText && slide.buttonLink) {
+        @if (device) {
+            <span class="sf-button" [ngStyle]="styles().button">{{ slide.buttonText }} <span aria-hidden="true">→</span></span>
+        } @else if (catalogLink(); as link) {
+            <a class="sf-button" [routerLink]="link" [ngStyle]="styles().button"
+                >{{ slide.buttonText }} <span aria-hidden="true">→</span></a
+            >
+        } @else {
+            <a class="sf-button" [href]="slide.buttonLink" [ngStyle]="styles().button"
+                >{{ slide.buttonText }} <span aria-hidden="true">→</span></a
+            >
+        }
+    }
+</ng-template>

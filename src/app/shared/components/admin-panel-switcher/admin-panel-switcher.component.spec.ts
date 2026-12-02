@@ -2,157 +2,250 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { environment } from '../../../../environments/environment';
-import { homeBannerId } from '../../models/banner.model';
+import { BannerModel, homeBannerId } from '../../models/banner.model';
 import { AdminPanelSwitcherComponent } from './admin-panel-switcher.component';
 
 describe('Banner administration', () => {
+    const url = environment.server_url + '/admin/banner';
+    const uploadUrl = environment.server_url + '/upload/image';
+    const welcome: BannerModel = {
+        id: homeBannerId,
+        title: 'Внимание к коже.\nЗабота о себе.',
+        subtitle: 'Описание',
+        image: 'assets/images/hero-still-life.jpg',
+        buttonText: 'Найти свой уход',
+        buttonLink: '/products',
+        sortOrder: 0,
+        isActive: true,
+        createdAt: null,
+        updatedAt: null,
+    };
+    const second: BannerModel = {
+        ...welcome,
+        id: '98af7749-908a-418e-945d-11e8873d3cc8',
+        title: 'Летний уход',
+        sortOrder: 4,
+        isActive: false,
+    };
+    const titles = ['Внимание к коже. Забота о себе.', second.title];
     let fixture: ComponentFixture<AdminPanelSwitcherComponent>;
-    let component: AdminPanelSwitcherComponent;
     let http: HttpTestingController;
+    let root: HTMLElement;
 
-    beforeEach(async () => {
-        await TestBed.configureTestingModule({
+    beforeEach(() => {
+        TestBed.configureTestingModule({
             imports: [AdminPanelSwitcherComponent],
-            providers: [
-                provideHttpClient(),
-                provideHttpClientTesting(),
-                { provide: NgbModal, useValue: { dismissAll: jasmine.createSpy() } },
-            ],
-        }).compileComponents();
+            providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+        });
         fixture = TestBed.createComponent(AdminPanelSwitcherComponent);
-        component = fixture.componentInstance;
-        component.setupModelConfigs();
-        component.currentModel = 'banners';
-        spyOn(component, 'loadData');
         http = TestBed.inject(HttpTestingController);
+        root = fixture.nativeElement;
+        spyOn(fixture.componentInstance, 'loadMaintenanceStatus');
+        fixture.componentInstance.currentModel = 'banners';
+        fixture.detectChanges();
     });
 
     afterEach(() => http.verify());
 
-    it('preserves false and zero and submits cleared optional fields', async () => {
-        component.isEditMode = true;
-        component.selectedItemId = 'banner-1';
-        component.itemForm = component.buildForm({
-            title: 'Слайд',
-            image: '/images/banner.png',
-            subtitle: 'Старый текст',
-            buttonText: 'Каталог',
-            buttonLink: '/products',
-            sortOrder: 0,
-            isActive: false,
-        });
-        expect(component.itemForm.value.isActive).toBeFalse();
-        expect(component.itemForm.value.sortOrder).toBe(0);
-        component.itemForm.patchValue({ subtitle: '', buttonText: '', buttonLink: '' });
-        const saving = component.saveItem();
-        const request = http.expectOne(`${environment.server_url}/admin/banner/banner-1`);
-        expect(request.request.method).toBe('PATCH');
-        expect(request.request.body).toEqual({
-            title: 'Слайд',
-            image: '/images/banner.png',
-            subtitle: '',
-            buttonText: '',
-            buttonLink: '',
-            sortOrder: 0,
-            isActive: false,
-        });
-        request.flush({ status: 'success', data: {} });
-        await saving;
-        expect(component.loadData).toHaveBeenCalled();
-    });
-
-    it('edits the welcome banner with its line break and saves revised visibility', async () => {
-        spyOn(component, 'loadMaintenanceStatus');
+    function load(banners = [welcome, second]): void {
+        http.expectOne({ method: 'GET', url }).flush({ status: 'success', length: banners.length, data: banners });
         fixture.detectChanges();
-        const banner = {
-            id: homeBannerId,
-            title: 'Внимание к коже.\nЗабота о себе.',
-            subtitle: 'Описание',
-            image: 'assets/images/hero-still-life.jpg',
-            buttonText: 'Найти свой уход',
-            buttonLink: '/products',
-            sortOrder: 0,
-            isActive: true,
-        };
-        component.isEditMode = true;
-        component.selectedItemId = banner.id;
-        component.editingItem = banner;
-        component.itemForm = component.buildForm(banner);
-        const view = component.itemModal.createEmbeddedView({});
-        view.detectChanges();
-        const form = view.rootNodes.find((node: HTMLElement) => node.querySelector?.('textarea#title'));
-        const title = form.querySelector('textarea#title') as HTMLTextAreaElement;
-        expect(title.value).toBe(banner.title);
-        title.value = 'Новый заголовок\nНовый акцент';
-        title.dispatchEvent(new Event('input'));
-        component.itemForm.patchValue({ isActive: false, sortOrder: 30 });
+    }
 
-        const saving = component.saveItem();
-        const request = http.expectOne(`${environment.server_url}/admin/banner/${homeBannerId}`);
-        expect(request.request.method).toBe('PATCH');
-        expect(request.request.body.title).toBe('Новый заголовок\nНовый акцент');
-        expect(request.request.body.sortOrder).toBe(30);
-        expect(request.request.body.isActive).toBeFalse();
-        request.flush({ status: 'success', data: { ...banner, ...request.request.body } });
-        await saving;
-        view.destroy();
+    function button(label: string): HTMLButtonElement {
+        const control = Array.from(root.querySelectorAll('button')).find(
+            element => element.getAttribute('aria-label') === label || element.textContent?.trim() === label,
+        );
+        expect(control).withContext(label).toBeDefined();
+        return control!;
+    }
+
+    function click(label: string): void {
+        button(label).click();
+        fixture.detectChanges();
+    }
+
+    function input<T extends HTMLElement>(id: string): T {
+        const control = root.querySelector<T>(`#${id}`);
+        expect(control).withContext(id).not.toBeNull();
+        return control!;
+    }
+
+    function enter(id: string, value: string): void {
+        const control = input<HTMLInputElement>(id);
+        control.value = value;
+        control.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+    }
+
+    function chooseFile(file: File): void {
+        const control = input<HTMLInputElement>('banner-image');
+        const data = new DataTransfer();
+        data.items.add(file);
+        control.files = data.files;
+        control.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+    }
+
+    async function whenImageChanges(check: () => boolean): Promise<void> {
+        for (let attempt = 0; attempt < 60; attempt++) {
+            fixture.detectChanges();
+            if (check()) return;
+            await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        throw new Error('Image did not reach expected state');
+    }
+
+    function listTitles(): string[] {
+        return Array.from(root.querySelectorAll('.banner-list .banner-title'), element => element.textContent?.trim() || '');
+    }
+
+    it('saves the full order in one request and can discard local moves', () => {
+        load();
+        expect(listTitles()).toEqual(titles);
+        expect(root.querySelector('.banner-list')?.textContent).toContain('Скрыт');
+        expect(root.querySelector('.banner-list')?.textContent).toContain('На главной');
+        expect(root.querySelectorAll('.banner-list img').length).toBe(2);
+        click(`Выше: ${second.title}`);
+        expect(listTitles()).toEqual([...titles].reverse());
+        http.expectNone(() => true);
+        click('Отменить порядок');
+        expect(listTitles()).toEqual(titles);
+        click(`Выше: ${second.title}`);
+        spyOn(window, 'confirm').and.returnValue(false);
+        expect(fixture.componentInstance.canLeave()).toBeFalse();
+        click('Сохранить порядок');
+        const save = http.expectOne({ method: 'PATCH', url: `${url}/order` });
+        expect(save.request.body).toEqual({ orderedIds: [second.id, homeBannerId] });
+        save.flush({
+            status: 'success',
+            length: 2,
+            data: [
+                { ...second, sortOrder: 0 },
+                { ...welcome, sortOrder: 1 },
+            ],
+        });
+        fixture.detectChanges();
+        expect(listTitles()).toEqual([...titles].reverse());
+        expect(fixture.componentInstance.canLeave()).toBeTrue();
+        expect(root.querySelector('[role=status]')?.textContent).toContain('Порядок сохранён');
     });
 
-    it('creates hidden banners and uploads the selected image through the existing API', fakeAsync(() => {
-        component.itemForm = component.buildForm();
-        expect(component.itemForm.value.isActive).toBeFalse();
-        expect(component.itemForm.value.sortOrder).toBe(0);
-        component.itemForm.patchValue({ title: 'Новый', sortOrder: '0' });
-        const file = new File(['image'], 'banner.png', { type: 'image/png' });
-        component.onFileSelected({ target: { files: [file] } } as unknown as Event, 'image');
-        expect(component.itemForm.valid).toBeTrue();
-        void component.saveItem();
-        const upload = http.expectOne(`${environment.server_url}/upload/image`);
+    it('keeps multiline welcome content editable, hides it and protects it from deletion', fakeAsync(() => {
+        load();
+        click(`Редактировать: ${titles[0]}`);
+        expect(input<HTMLTextAreaElement>('banner-title').value).toBe(welcome.title);
+        expect(Array.from(root.querySelectorAll('button')).some(control => control.textContent?.trim() === 'Удалить баннер')).toBeFalse();
+        enter('banner-title', 'Новый заголовок\nНовый акцент');
+        input<HTMLInputElement>('banner-active').click();
+        fixture.detectChanges();
+        click('Сохранить баннер');
+        const save = http.expectOne({ method: 'PATCH', url: `${url}/${homeBannerId}` });
+        expect(save.request.body.title).toBe('Новый заголовок\nНовый акцент');
+        expect(save.request.body.isActive).toBeFalse();
+        expect(save.request.body.sortOrder).toBeUndefined();
+        save.flush({ status: 'success', data: { ...welcome, ...save.request.body } });
+        flushMicrotasks();
+        fixture.detectChanges();
+        expect(listTitles()[0]).toBe('Новый заголовок Новый акцент');
+    }));
+
+    it('preserves hidden status, saves cleared fields and retains changes on API failure', fakeAsync(() => {
+        load();
+        click(`Редактировать: ${second.title}`);
+        enter('banner-subtitle', '');
+        enter('banner-button-text', '');
+        enter('banner-button-link', '');
+        click('Сохранить баннер');
+        const save = http.expectOne({ method: 'PATCH', url: `${url}/${second.id}` });
+        expect(save.request.body).toEqual({ title: second.title, subtitle: '', buttonText: '', buttonLink: '', isActive: false });
+        save.flush('Укажите и текст, и ссылку кнопки', { status: 400, statusText: 'Bad Request' });
+        flushMicrotasks();
+        fixture.detectChanges();
+        expect(root.querySelector('[role=alert]')?.textContent).toContain('Укажите и текст, и ссылку кнопки');
+        const confirm = spyOn(window, 'confirm').and.returnValue(false);
+        fixture.componentInstance.switchModel('clients');
+        expect(confirm).toHaveBeenCalled();
+        expect(input<HTMLInputElement>('banner-button-text').value).toBe('');
+    }));
+
+    it('requires an image and uploads the previewed image when saving a new hidden banner at the end', async () => {
+        load();
+        click('Новый баннер');
+        expect(button('Сохранить баннер').disabled).toBeTrue();
+        chooseFile(new File(['not an image'], 'bad.txt', { type: 'text/plain' }));
+        expect(root.querySelector('[role=alert]')?.textContent).toContain('JPEG');
+        click('Сохранить баннер');
+        http.expectNone(() => true);
+
+        enter('banner-title', 'Новый баннер');
+        const content = atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRQQAAAAASUVORK5CYII=');
+        const file = new File([Uint8Array.from(content, char => char.charCodeAt(0))], 'new.png', { type: 'image/png' });
+        chooseFile(file);
+        expect(root.querySelector('app-banner-slide img')?.getAttribute('src')).toMatch(/^blob:/);
+        expect(root.querySelector('app-banner-slide')?.textContent).toContain('Новый баннер');
+        click('Телефон');
+        expect(button('Телефон').getAttribute('aria-pressed')).toBe('true');
+        click('Отменить замену изображения');
+        expect(button('Сохранить баннер').disabled).toBeTrue();
+        chooseFile(file);
+        await whenImageChanges(() => !button('Сохранить баннер').disabled);
+        click('Сохранить баннер');
+        const upload = http.expectOne({ method: 'POST', url: uploadUrl });
         expect(upload.request.body.get('file')).toBe(file);
         upload.flush({ status: 'success', data: { path: '/images/new.png' } });
-        flushMicrotasks();
-        const request = http.expectOne(`${environment.server_url}/admin/banner`);
-        expect(request.request.body.image).toBe('/images/new.png');
-        expect(request.request.body.sortOrder).toBe(0);
-        expect(request.request.body.isActive).toBeFalse();
-        request.flush({ status: 'success', data: {} });
-        flushMicrotasks();
-        expect(component.saving).toBeFalse();
-    }));
-    it('shows the API validation message without closing the form', async () => {
-        component.itemForm = component.buildForm({ image: '/images/banner.png', sortOrder: 0, isActive: false });
-        const saving = component.saveItem();
-        http.expectOne(`${environment.server_url}/admin/banner`).flush('Укажите и текст, и ссылку кнопки', {
-            status: 400,
-            statusText: 'Bad Request',
-        });
-        await saving;
-        expect(component.error).toBe('Укажите и текст, и ссылку кнопки');
-        expect(component.loadData).not.toHaveBeenCalled();
-    });
-    it('renders a newly selected image without treating the File as a URL', () => {
-        spyOn(component, 'loadMaintenanceStatus');
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const save = http.expectOne({ method: 'POST', url });
+        expect(save.request.body.image).toBe('/images/new.png');
+        expect(save.request.body.isActive).toBeFalse();
+        expect(save.request.body.sortOrder).toBe(5);
+        save.flush({ status: 'success', data: { ...second, ...save.request.body, id: '66e362b8-2095-48a5-b757-2b8aeca5843c' } });
+        await new Promise(resolve => setTimeout(resolve, 0));
         fixture.detectChanges();
-        component.itemForm = component.buildForm({ image: '/images/old.png', sortOrder: 0, isActive: false });
-        component.onFileSelected({ target: { files: [new File(['image'], 'new.png')] } } as unknown as Event, 'image');
-        const view = component.itemModal.createEmbeddedView({});
-        expect(() => view.detectChanges()).not.toThrow();
-        view.destroy();
+        expect(listTitles()).toEqual([...titles, 'Новый баннер']);
     });
 
-    for (const original of ['', '/images/old.png']) {
-        it(`cancels the selected upload and restores ${original || 'the empty image'}`, () => {
-            component.editingItem = original ? { image: original } : null;
-            component.itemForm = component.buildForm({ image: original, sortOrder: 0, isActive: false });
-            component.onFileSelected({ target: { files: [new File(['image'], 'new.png')] } } as unknown as Event, 'image');
-            component.cancelFileSelection('image');
-            expect(component.selectedFiles['image']).toBeUndefined();
-            expect(component.filePreviewUrls['image']).toBeUndefined();
-            expect(component.itemForm.value.image).toBe(original);
-        });
-    }
+    it('blocks saving a corrupt image with a supported file type', async () => {
+        load();
+        click('Новый баннер');
+        const signature = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+        chooseFile(new File([signature], 'truncated.png', { type: 'image/png' }));
+        expect(button('Сохранить баннер').disabled).toBeTrue();
+        await expectAsync(whenImageChanges(() => !!root.querySelector('[role=alert]'))).toBeResolved();
+        expect(root.querySelector('[role=alert]')?.textContent).toContain('Не удалось прочитать изображение');
+        click('Сохранить баннер');
+        http.expectNone(() => true);
+    });
+
+    it('applies typography in the shared preview and sends an empty object to reset it', fakeAsync(() => {
+        load([{ ...welcome, typography: { title: { color: '#663399', italic: false } } }, second]);
+        click(`Редактировать: ${titles[0]}`);
+        enter('banner-color', '#ff0055');
+        const heading = root.querySelector<HTMLElement>('app-banner-slide h1, app-banner-slide h2');
+        expect(heading && getComputedStyle(heading).color).toBe('rgb(255, 0, 85)');
+        click('Вернуть стандартное оформление');
+        expect(heading && getComputedStyle(heading).color).not.toBe('rgb(255, 0, 85)');
+        click('Сохранить баннер');
+        const save = http.expectOne({ method: 'PATCH', url: `${url}/${homeBannerId}` });
+        expect(save.request.body.typography).toEqual({});
+        save.flush({ status: 'success', data: welcome });
+        flushMicrotasks();
+        fixture.detectChanges();
+    }));
+
+    it('asks before deleting a banner', () => {
+        load();
+        click(`Редактировать: ${second.title}`);
+        const confirm = spyOn(window, 'confirm').and.returnValue(false);
+        click('Удалить баннер');
+        http.expectNone(() => true);
+        confirm.and.returnValue(true);
+        click('Удалить баннер');
+        http.expectOne({ method: 'DELETE', url: `${url}/${second.id}` }).flush({ status: 'success', data: second });
+        fixture.detectChanges();
+        expect(listTitles()).toEqual([titles[0]]);
+    });
 });
 
 describe('Article administration', () => {

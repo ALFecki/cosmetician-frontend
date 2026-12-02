@@ -1,65 +1,3 @@
-.hero {
-    margin-top: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    background: #eee7df;
-    min-height: 520px;
-    height: 100%;
-}
-.hero-copy {
-    padding: 65px 45px 95px;
-    align-self: center;
-    min-width: 0;
-    overflow-wrap: anywhere;
-    h2 {
-        font-size: clamp(34px, 4.2vw, 58px);
-        line-height: 1.15;
-        margin-bottom: 25px;
-        em {
-            color: var(--sf-rose);
-            font-weight: 400;
-            white-space: pre-line;
-        }
-    }
-}
-.hero-description {
-    max-width: 350px;
-    font-size: 14px;
-    color: var(--sf-muted);
-    margin-bottom: 28px;
-}
-.hero-actions {
-    display: flex;
-    gap: 22px;
-    align-items: center;
-    flex-wrap: wrap;
-    .sf-button {
-        display: flex;
-        gap: 24px;
-        text-decoration: none;
-    }
-    .sf-text-link {
-        font-size: 12px;
-    }
-}
-.hero-image {
-    position: relative;
-    min-width: 0;
-    img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-    }
-    span {
-        position: absolute;
-        bottom: 30px;
-        right: 30px;
-        font:
-            italic 17px 'Lora',
-            serif;
-        color: #665547;
-    }
-}
 .assurance-strip {
     display: flex;
     justify-content: space-around;
@@ -154,9 +92,6 @@
     }
 }
 @media (max-width: 1000px) {
-    .hero-copy {
-        padding: 35px;
-    }
     .care-tile {
         padding: 18px;
         h3 {
@@ -165,41 +100,6 @@
     }
 }
 @media (max-width: 700px) {
-    .hero {
-        width: 100%;
-        margin-top: 0;
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr) 290px;
-        min-height: 0;
-    }
-    .hero-copy {
-        padding: 35px 26px 90px;
-        h2 {
-            font-size: clamp(32px, 9vw, 40px);
-        }
-    }
-    .hero-description {
-        font-size: 13px;
-    }
-    .hero-actions {
-        gap: 14px;
-        .sf-button {
-            font-size: 12px;
-            padding-inline: 14px;
-            gap: 14px;
-        }
-        .sf-text-link {
-            font-size: 11px;
-        }
-    }
-    .hero-image {
-        height: 290px;
-        span {
-            font-size: 14px;
-            bottom: 18px;
-            right: 22px;
-        }
-    }
     .assurance-strip {
         gap: 10px;
         padding-block: 20px;

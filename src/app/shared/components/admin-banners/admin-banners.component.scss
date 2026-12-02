@@ -1,0 +1,292 @@
+:host {
+    display: block;
+    min-width: 0;
+}
+
+h1,
+h2,
+p {
+    margin: 0;
+}
+
+h1 {
+    font-size: 27px;
+    font-weight: 650;
+    letter-spacing: -0.8px;
+}
+
+h2,
+summary {
+    font-size: 15px;
+    font-weight: 650;
+}
+
+.muted {
+    color: #62656b;
+    font-size: 13px;
+}
+
+.surface {
+    min-width: 0;
+    background: #fff;
+    border: 1px solid var(--admin-line);
+    border-radius: 8px;
+}
+
+.heading-row,
+.actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.heading-row {
+    justify-content: space-between;
+}
+
+.list-heading,
+.editor-heading {
+    margin-bottom: 16px;
+}
+
+[role='status']:not(:empty),
+.alert {
+    margin-bottom: 12px;
+}
+
+.btn {
+    min-height: 36px;
+    font-size: 13px;
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--admin-accent);
+    --bs-btn-border-color: var(--admin-accent);
+    --bs-btn-hover-bg: #96324d;
+    --bs-btn-hover-border-color: #96324d;
+    --bs-btn-disabled-bg: var(--admin-accent);
+    --bs-btn-disabled-border-color: var(--admin-accent);
+}
+
+.back-link {
+    padding-inline: 0;
+    color: var(--admin-accent);
+    text-align: left;
+}
+
+.preview-jump {
+    display: none;
+}
+
+.banner-list {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.banner-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 90px auto;
+    gap: 14px;
+    align-items: center;
+}
+
+.banner-row,
+.order-actions,
+.empty-state,
+.editor-form,
+.preview {
+    padding: 14px;
+}
+
+.banner-row + .banner-row,
+.order-actions,
+.form-section + .form-section,
+.editor-actions {
+    border-top: 1px solid var(--admin-line);
+}
+
+.banner-info {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+
+    img {
+        flex: 0 0 auto;
+        width: clamp(56px, 8vw, 96px);
+        height: auto;
+        aspect-ratio: 96 / 58;
+        object-fit: cover;
+        border-radius: 5px;
+        background: #f3efeb;
+    }
+}
+
+.banner-title {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.banner-status {
+    justify-self: start;
+    border-radius: 5px;
+    padding: 2px 6px;
+    background: #eee;
+    color: #48464a;
+    font-size: 13px;
+
+    &.published {
+        background: #e7f2e9;
+        color: #265234;
+    }
+}
+
+.order-actions p {
+    margin-bottom: 8px;
+}
+
+.editor-layout {
+    display: grid;
+    grid-template-columns: minmax(310px, 1fr) minmax(0, 1.55fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.editor-heading p {
+    margin-top: 4px;
+}
+
+.form-section {
+    padding-block: 12px;
+}
+
+.form-section:first-child {
+    padding-top: 0;
+}
+
+.form-section h2,
+.text-parts {
+    margin-bottom: 8px;
+}
+
+.field {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+}
+
+.field + .field,
+.typography-help {
+    margin-top: 8px;
+}
+
+label {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.form-control,
+.form-select {
+    min-width: 0;
+    border-color: #c3c4c6;
+    font-size: 14px;
+}
+
+[aria-invalid='true'] {
+    border-color: var(--bs-danger);
+}
+
+.color-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+}
+
+.style-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    align-items: end;
+
+    .field {
+        margin: 0;
+    }
+}
+
+summary {
+    cursor: pointer;
+    padding-block: 4px;
+}
+
+.form-check + p {
+    margin-left: 1.5rem;
+}
+
+.editor-actions {
+    padding-top: 12px;
+}
+
+.delete-button {
+    margin-left: auto;
+}
+
+.preview {
+    position: sticky;
+    top: 12px;
+}
+
+.preview-heading {
+    margin-bottom: 10px;
+}
+
+.preview-frame {
+    overflow: hidden;
+    border-radius: 6px;
+
+    &.phone-frame {
+        max-width: 390px;
+        margin-inline: auto;
+    }
+}
+
+.preview-placeholder {
+    padding: 28px 14px;
+    background: #f5f2ee;
+    border-radius: 6px;
+    text-align: center;
+}
+
+@media (max-width: 1100px) {
+    .preview-jump {
+        display: inline-block;
+    }
+
+    .editor-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .preview {
+        position: static;
+    }
+}
+
+@media (max-width: 680px) {
+    .banner-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px;
+    }
+
+    .row-actions {
+        grid-column: 1 / -1;
+    }
+
+    .btn {
+        min-height: 44px;
+    }
+
+    .delete-button {
+        margin-left: 0;
+    }
+}

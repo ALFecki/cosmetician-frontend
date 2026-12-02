@@ -269,6 +269,7 @@ describe('Bulk retail price adjustment', () => {
         click('Закрыть');
         fixture.componentInstance.switchModel('banners');
         detectChanges();
+        http.expectOne({ method: 'GET', url: environment.server_url + '/admin/banner' }).flush({ status: 'success', length: 0, data: [] });
         fixture.componentInstance.switchModel('products');
         detectChanges();
         open();
