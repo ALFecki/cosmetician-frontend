@@ -1,48 +1,66 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
-import { Router } from '@angular/router';
-import { ProductModel } from '../../models/product.model';
+import { Component, DestroyRef, ElementRef, inject, Input, OnInit, ViewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, of } from 'rxjs';
+import { ProductModel, ProductVariantModel } from '../../models/product.model';
 import { ProductService } from '../../services/product.service';
+import { getBundleComparison } from '../../utils/bundle.utils';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
+import { getVariantPriceInfo } from '../../utils/promotion.utils';
 
 @Component({
     selector: 'app-product-carousel',
     templateUrl: './product-carousel.component.html',
     styleUrls: ['./product-carousel.component.scss'],
-    imports: [CommonModule, ImageUrlPipe],
+    imports: [CommonModule, ImageUrlPipe, RouterLink],
 })
 export class ProductCarouselComponent implements OnInit {
+    protected readonly getBundleComparison = getBundleComparison;
+    private readonly destroyRef = inject(DestroyRef);
+
+    @Input() featureBundles = false;
     products: ProductModel[] = [];
     loading = false;
     error: string | null = null;
-    selectedVariantId?: string;
 
     @ViewChild('productCarousel') productCarousel!: ElementRef;
 
-    constructor(
-        private productService: ProductService,
-        private router: Router,
-    ) {}
+    constructor(private productService: ProductService) {}
 
     ngOnInit(): void {
         this.loading = true;
-        this.productService.getAll({ page: 1, limit: 30 }).subscribe({
-            next: response => {
-                response.data.forEach(product => {
-                    product.variants = product.variants.filter(variant => !variant.isDeleted);
-                });
-                this.products = response.data
-                    .filter(product => product.variants.length !== 0 && !product.isPriceHidden)
-                    .sort(() => 0.5 - Math.random())
-                    .slice(0, 10);
-                this.loading = false;
-            },
-            error: error => {
-                this.error = 'Ошибка при загрузке товаров';
-                this.loading = false;
+        const bundles = this.featureBundles
+            ? this.productService.getAll({ hasBundle: true, page: 1, limit: 30, sort: '-created_at' }).pipe(catchError(() => of(null)))
+            : of(null);
+        const regular = this.productService.getAll({ page: 1, limit: 30 }).pipe(
+            catchError(error => {
                 console.error('Error loading products:', error);
-            },
-        });
+                return of(null);
+            }),
+        );
+        forkJoin({ regular, bundles })
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(({ regular, bundles }) => {
+                const featured = this.visibleProducts(bundles?.data ?? [])
+                    .filter(product => this.getBundleComparison(product, this.getLowestPricedVariant(product), false))
+                    .slice(0, 3);
+                const featuredIds = new Set(featured.map(product => product.id));
+                const assorted = this.visibleProducts(regular?.data ?? [])
+                    .filter(product => !featuredIds.has(product.id))
+                    .sort(() => 0.5 - Math.random())
+                    .slice(0, 10 - featured.length);
+                this.products = [...featured, ...assorted];
+                if (!regular && !this.products.length) this.error = 'Ошибка при загрузке товаров';
+                this.loading = false;
+            });
+    }
+
+    private visibleProducts(products: ProductModel[]): ProductModel[] {
+        return products
+            .filter(product => !product.isDeleted && !product.isPriceHidden)
+            .map(product => ({ ...product, variants: product.variants.filter(variant => !variant.isDeleted) }))
+            .filter(product => product.variants.length > 0);
     }
 
     scrollLeft(): void {
@@ -63,32 +81,21 @@ export class ProductCarouselComponent implements OnInit {
         }
     }
 
-    openProductDetails(product: ProductModel): void {
-        this.router.navigate([`/product/${product.id}`], { onSameUrlNavigation: 'reload' }).then(() => {
-            window.location.reload();
-        });
-    }
-
-    openProductDetailsWithScroll(product: ProductModel): void {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        this.openProductDetails(product);
-    }
-
-    openCatalog(): void {
-        this.router.navigate(['/products']);
-    }
-
-    trackByProductId(index: number, product: ProductModel): string {
-        return product.id;
-    }
-
-    getMinPrice(product: ProductModel): number {
-        if (!product.variants || product.variants.length === 0) {
-            return 0;
+    scrollToProduct(event: MouseEvent): void {
+        if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         }
-        return Math.min(
-            ...product.variants.map(variant => (variant.promotionPrice ? variant.promotionPrice.finalCents / 100 : variant.price)),
+    }
+
+    getLowestPricedVariant(product: ProductModel): ProductVariantModel {
+        return product.variants.reduce((lowest, variant) =>
+            this.getVariantPrice(product, variant) < this.getVariantPrice(product, lowest) ? variant : lowest,
         );
+    }
+
+    getVariantPrice(product: ProductModel, variant: ProductVariantModel): number {
+        const price = getVariantPriceInfo(variant, product.promotions);
+        return price.discountedPrice ?? price.originalPrice;
     }
 
     onImageLoad(event: Event): void {

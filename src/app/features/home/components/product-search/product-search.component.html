@@ -62,15 +62,13 @@
             <div class="results-header">
                 <span>Найдено продуктов: {{ searchResults.length }}</span>
             </div>
-            <div
+            <a
                 *ngFor="let product of searchResults; let i = index"
                 class="search-result-item"
                 [class.selected]="i === selectedIndex"
-                (click)="selectProduct(product)"
-                (keydown.enter)="selectProduct(product)"
+                [href]="'/product/' + product.id"
+                (click)="selectProductFromLink($event, product)"
                 (mouseenter)="selectedIndex = i"
-                tabindex="0"
-                role="button"
                 [attr.aria-label]="'Открыть ' + product.title"
             >
                 <div class="product-image">
@@ -82,12 +80,25 @@
                     <p class="product-description">{{ product.description }}</p>
                 </div>
                 <div class="product-price">
-                    <span>{{ getProductPrice(product) }}</span>
+                    <div>
+                        @let variant = getDefaultVariant(product);
+                        @if (product.isPriceHidden) {
+                            <span>Цена по запросу</span>
+                        } @else if (variant) {
+                            @let price = getVariantPriceInfo(variant, product.promotions);
+                            <span>{{ price.discountedPrice ?? price.originalPrice | number: '1.2-2' }} р.</span>
+                            @if (getBundleComparison(product, variant, false); as comparison) {
+                                <span class="bundle-savings">Выгода {{ comparison.savingsCents / 100 | number: '1.2-2' }} р.</span>
+                            }
+                        } @else {
+                            <span>Нет в наличии</span>
+                        }
+                    </div>
                     <svg class="arrow-icon" width="16" height="16" viewBox="0 0 16 16" fill="none">
                         <path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
                 </div>
-            </div>
+            </a>
         </div>
     </div>
 

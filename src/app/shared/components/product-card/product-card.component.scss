@@ -153,6 +153,30 @@
         font-size: 11px;
     }
 }
+.bundle-memberships {
+    margin-block-end: 18px;
+    padding: 10px 12px;
+    border: 1px solid var(--sf-line);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+
+    h2 {
+        margin: 0 0 4px;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    ul {
+        margin: 0;
+        padding-inline-start: 16px;
+    }
+
+    a {
+        color: var(--sf-rose);
+        text-decoration: underline;
+        text-underline-offset: 0.18em;
+    }
+}
 .features {
     display: flex;
     flex-wrap: wrap;

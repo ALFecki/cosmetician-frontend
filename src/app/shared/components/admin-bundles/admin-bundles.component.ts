@@ -11,6 +11,7 @@ import { ImageUrlPipe } from '../../utils/image-url.pipe';
 
 const photoTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 const maxPhotoBytes = 50 * 1024 * 1024;
+const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'BYN', currencyDisplay: 'code' });
 
 @Component({
     selector: 'app-admin-bundles',
@@ -44,9 +45,10 @@ export class AdminBundlesComponent implements OnInit {
     listError = false;
     searchError = false;
     variantMessage = '';
-    saveError = '';
+    operationError = '';
     saved = false;
     saving = false;
+    deleting = false;
     private dirty = false;
     private photoFile?: File;
     private uploadedPhoto?: string;
@@ -77,23 +79,31 @@ export class AdminBundlesComponent implements OnInit {
         this.loadList();
     }
 
+    get busy(): boolean {
+        return this.saving || this.deleting;
+    }
+
+    get isSavedBundle(): boolean {
+        return this.bundles.some(bundle => bundle.productId === this.target?.productId);
+    }
+
     get hasPendingChanges(): boolean {
-        return this.saving || this.dirty || !!this.photoFile;
+        return this.busy || this.dirty || !!this.photoFile;
     }
 
     canLeave(): boolean {
-        return !this.saving && (!this.hasPendingChanges || window.confirm('Есть несохранённые изменения. Выйти без сохранения?'));
+        return !this.busy && (!this.hasPendingChanges || window.confirm('Есть несохранённые изменения. Выйти без сохранения?'));
     }
 
     get canAdd(): boolean {
-        return !!this.items && this.items.length < this.maxItems && !this.saving;
+        return !!this.items && this.items.length < this.maxItems && !this.busy;
     }
 
     get canSave(): boolean {
         return (
             this.hasPendingChanges &&
             !this.loadingList &&
-            !this.saving &&
+            !this.busy &&
             !!this.items?.every(item => this.validQuantity(item.quantity) && (!!item.variantId || this.validName(item.name))) &&
             (!this.details || (this.validName(this.details.title) && this.priceCents > 0 && this.hasPaidItem))
         );
@@ -112,6 +122,10 @@ export class AdminBundlesComponent implements OnInit {
 
     get hasPaidItem(): boolean {
         return this.items?.some(item => !!item.variantId && !item.isGift) ?? false;
+    }
+
+    formatPrice(cents: number): string {
+        return money.format(cents / 100);
     }
 
     validQuantity(quantity: number): boolean {
@@ -184,7 +198,10 @@ export class AdminBundlesComponent implements OnInit {
     }
 
     close(): void {
-        if (!this.canLeave()) return;
+        if (this.canLeave()) this.resetEditor();
+    }
+
+    private resetEditor(): void {
         this.clearVariants();
         this.search.reset();
         this.target = null;
@@ -194,13 +211,40 @@ export class AdminBundlesComponent implements OnInit {
         this.items = null;
         this.dirty = false;
         this.saved = false;
-        this.saveError = '';
         this.loadingDetail = false;
+    }
+
+    deleteBundle(): void {
+        if (!this.target || !this.isSavedBundle || this.busy) return;
+        const { productId, title } = this.target;
+        const message = this.details
+            ? `Удалить набор «${title}»? Он исчезнет с витрины. Состав в оформленных заказах сохранится.`
+            : `Удалить состав набора «${title}»? Карточка товара, фото и цены сохранятся.`;
+        const unsaved = this.hasPendingChanges ? ' Несохранённые изменения будут потеряны.' : '';
+        if (!window.confirm(message + unsaved)) return;
+
+        this.deleting = true;
+        this.saved = false;
+        this.operationError = '';
+        this.api
+            .delete(productId)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: () => {
+                    this.deleting = false;
+                    this.bundles = this.bundles.filter(bundle => bundle.productId !== productId);
+                    this.resetEditor();
+                },
+                error: () => {
+                    this.deleting = false;
+                    this.operationError = 'Не удалось удалить набор. Попробуйте ещё раз.';
+                },
+            });
     }
 
     selectPhoto(input: HTMLInputElement): void {
         const file = input.files?.[0];
-        if (!file || this.saving) return;
+        if (!file || this.busy) return;
         input.value = '';
         if (!photoTypes.includes(file.type) || !file.size) {
             this.photoError = 'Выберите фото в формате JPG, PNG, GIF или WebP.';
@@ -222,7 +266,7 @@ export class AdminBundlesComponent implements OnInit {
         this.photoFile = undefined;
         this.uploadedPhoto = undefined;
         this.photoError = '';
-        this.saveError = '';
+        this.operationError = '';
     }
 
     productTitle(product: PromotionProduct): string {
@@ -292,7 +336,7 @@ export class AdminBundlesComponent implements OnInit {
     markDirty(): void {
         this.dirty = true;
         this.saved = false;
-        this.saveError = '';
+        this.operationError = '';
     }
 
     save(): void {
@@ -314,7 +358,7 @@ export class AdminBundlesComponent implements OnInit {
         this.clearVariants();
         this.search.reset();
         this.saving = true;
-        this.saveError = '';
+        this.operationError = '';
         this.photoError = '';
         const upload =
             this.photoFile && !this.uploadedPhoto
@@ -350,7 +394,7 @@ export class AdminBundlesComponent implements OnInit {
                     }
                     const message =
                         (error.status === 400 || error.status === 409) && typeof error.error === 'string' ? error.error.trim() : '';
-                    this.saveError = message || 'Не удалось сохранить набор. Попробуйте ещё раз.';
+                    this.operationError = message || 'Не удалось сохранить набор. Попробуйте ещё раз.';
                 },
             });
     }

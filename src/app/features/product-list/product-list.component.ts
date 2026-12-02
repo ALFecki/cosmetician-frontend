@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { ProductsComponent } from '../../shared/components/products/products.component';
 
 @Component({
@@ -7,4 +8,6 @@ import { ProductsComponent } from '../../shared/components/products/products.com
     templateUrl: './product-list.component.html',
     styleUrl: './product-list.component.scss',
 })
-export class ProductListComponent {}
+export class ProductListComponent {
+    protected readonly bundlesOnly = inject(ActivatedRoute).snapshot.data['bundlesOnly'] === true;
+}

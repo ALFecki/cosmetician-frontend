@@ -4,7 +4,7 @@
             <p class="sf-eyebrow">Знакомимся ближе</p>
             <h2>Маленькие ритуалы. Каждый день.</h2>
         </div>
-        <button type="button" class="sf-text-link" (click)="openCatalog()">Больше средств →</button>
+        <a class="sf-text-link" routerLink="/products">Больше средств →</a>
     </div>
     @if (loading) {
         <p role="status">Загружаем товары…</p>
@@ -16,10 +16,11 @@
         <div class="product-carousel" #productCarousel>
             @for (product of products; track product.id) {
                 <article class="story-card">
-                    <button
-                        type="button"
+                    @let variant = getLowestPricedVariant(product);
+                    <a
                         class="product-image"
-                        (click)="openProductDetailsWithScroll(product)"
+                        [routerLink]="['/product', product.id]"
+                        (click)="scrollToProduct($event)"
                         [attr.aria-label]="'Посмотреть ' + product.title"
                     >
                         <img
@@ -29,19 +30,29 @@
                             (load)="onImageLoad($event)"
                             (error)="onImageError($event)"
                         />
-                    </button>
+                    </a>
                     <p class="product-brand">{{ product.brand.title }}</p>
-                    <button type="button" class="product-name" (click)="openProductDetailsWithScroll(product)">{{ product.title }}</button>
+                    <a class="product-name" [routerLink]="['/product', product.id]" (click)="scrollToProduct($event)">{{
+                        product.title
+                    }}</a>
                     <div class="story-bottom">
-                        <span>от {{ getMinPrice(product) | number: '1.2-2' }} <small>BYN</small></span
-                        ><button
-                            type="button"
+                        <span>
+                            @if (product.variants.length > 1) {
+                                от
+                            }
+                            {{ getVariantPrice(product, variant) | number: '1.2-2' }} <small>BYN</small>
+                        </span>
+                        <a
                             class="story-open"
-                            (click)="openProductDetailsWithScroll(product)"
+                            [routerLink]="['/product', product.id]"
+                            (click)="scrollToProduct($event)"
                             [attr.aria-label]="'Выбрать ' + product.title"
                         >
                             →
-                        </button>
+                        </a>
+                        @if (getBundleComparison(product, variant, false); as comparison) {
+                            <span class="bundle-savings">Выгода {{ comparison.savingsCents / 100 | number: '1.2-2' }} BYN</span>
+                        }
                     </div>
                 </article>
             }

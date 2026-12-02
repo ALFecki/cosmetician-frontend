@@ -84,6 +84,39 @@ describe('Bundle administration', () => {
         fixture.detectChanges();
     }
 
+    it('shows a bundle summary from the list response and opens the editor on click', () => {
+        const managed = {
+            productId: 'managed-set',
+            title: 'Утренний набор',
+            image: existingPhoto,
+            priceCents: 7250,
+            isActive: true,
+            items: [
+                { variantId: 'foam', name: 'Пенка', volume: 100, quantity: 1, isGift: false },
+                { variantId: 'cream', name: 'Крем', volume: 50, quantity: 2, isGift: false },
+                { name: 'Пробник', quantity: 1, isGift: true },
+            ],
+        };
+        loadBundles([managed, archived]);
+        const preview = button(managed.title);
+        expect(preview.querySelector('img')?.src).toBe(api + existingPhoto);
+        expect(preview.textContent).toMatch(/72,50\s+BYN/);
+        expect(preview.textContent).toContain('На витрине');
+        expect(preview.textContent).toContain('Пенка');
+        expect(preview.textContent).toContain('Крем');
+        expect(preview.textContent).toContain('ещё 1');
+        expect(preview.textContent).not.toContain('Пробник');
+        const legacyPreview = button(archived.title);
+        expect(legacyPreview.querySelector('img')?.getAttribute('src')).toBe('assets/images/products/no-image.png');
+        expect(legacyPreview.textContent).not.toMatch(/BYN|На витрине|Скрыт с витрины/);
+
+        http.expectNone(request => request.url.startsWith(bundleUrl + '/'));
+        click(managed.title);
+        http.expectOne({ method: 'GET', url: bundleUrl + '/' + managed.productId }).flush({ status: 'success', data: managed });
+        fixture.detectChanges();
+        expect(root.querySelector<HTMLInputElement>('#bundle-title')?.value).toBe(managed.title);
+    });
+
     it('opens the bundle form directly from the list', () => {
         loadBundles([]);
         expect(root.querySelector('#bundle-product-search')).toBeNull();
@@ -95,6 +128,7 @@ describe('Bundle administration', () => {
         expect(root.querySelector<HTMLInputElement>('#bundle-active')?.checked).toBeTrue();
         expect(root.querySelector<HTMLInputElement>('#bundle-price-hidden')?.checked).toBeFalse();
         expect(root.querySelector('#bundle-product-search')).not.toBeNull();
+        expect(Array.from(root.querySelectorAll('button')).some(control => control.textContent?.trim() === 'Удалить набор')).toBeFalse();
     });
 
     it('can open an archived bundle and clear its composition after a failed detail load', () => {
@@ -286,5 +320,49 @@ describe('Bundle administration', () => {
         fixture.detectChanges();
         click('К списку наборов');
         expect(button('Набор ухода').textContent).toContain('Скрыт с витрины');
+    });
+
+    it('can cancel deleting a saved bundle, retain edits on failure, and retry', () => {
+        const managed = { ...archived, productId: 'managed-set', title: 'Набор ухода', priceCents: 500, isActive: true };
+        loadBundles([managed]);
+        click(managed.title);
+        const detail = bundleUrl + '/' + managed.productId;
+        http.expectOne({ method: 'GET', url: detail }).flush({ status: 'success', data: managed });
+        fixture.detectChanges();
+        const confirm = spyOn(window, 'confirm').and.returnValue(false);
+        click('Удалить набор');
+        expect(confirm).toHaveBeenCalledWith(jasmine.stringMatching(/исчезнет с витрины/i));
+        http.expectNone({ method: 'DELETE', url: detail });
+        expect(root.querySelector('app-admin-bundles h1')?.textContent?.trim()).toBe(managed.title);
+
+        enter('bundle-title', 'Новый черновик названия');
+        confirm.and.returnValue(true);
+        click('Удалить набор');
+        const remove = http.expectOne({ method: 'DELETE', url: detail });
+        expect(fixture.componentInstance.canLeave()).toBeFalse();
+        expect(button('Сохранить набор').disabled).toBeTrue();
+        remove.flush('ошибка', { status: 500, statusText: 'Error' });
+        fixture.detectChanges();
+        expect(root.querySelector('[role=alert]')?.textContent).toContain('Не удалось удалить набор');
+        expect(root.querySelector<HTMLInputElement>('#bundle-title')?.value).toBe('Новый черновик названия');
+
+        click('Удалить набор');
+        http.expectOne({ method: 'DELETE', url: detail }).flush(null, { status: 204, statusText: 'No Content' });
+        fixture.detectChanges();
+        expect(root.querySelector('app-admin-bundles h1')?.textContent?.trim()).toBe('Наборы');
+        expect(root.textContent).not.toContain(managed.title);
+        expect(fixture.componentInstance.canLeave()).toBeTrue();
+    });
+
+    it('describes what deleting a legacy bundle means for its product card', () => {
+        loadBundles();
+        click(archived.title);
+        const detail = bundleUrl + '/' + archived.productId;
+        http.expectOne({ method: 'GET', url: detail }).flush({ status: 'success', data: archived });
+        fixture.detectChanges();
+        const confirm = spyOn(window, 'confirm').and.returnValue(false);
+        click('Удалить набор');
+        expect(confirm).toHaveBeenCalledWith(jasmine.stringMatching(/Карточка товара, фото и цены сохранятся/));
+        http.expectNone({ method: 'DELETE', url: detail });
     });
 });
