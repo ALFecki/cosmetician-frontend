@@ -18,21 +18,10 @@ h1 {
     border-radius: 8px;
 }
 
-.guide {
-    summary {
-        color: var(--admin-accent);
-        cursor: pointer;
-        font-weight: 600;
-    }
-
-    ol {
-        padding-left: 1.4rem;
-        margin-top: 12px;
-    }
-
-    p:last-child {
-        margin-bottom: 0;
-    }
+h2,
+.editor legend {
+    font-size: 16px;
+    font-weight: 650;
 }
 
 .editor {
@@ -40,9 +29,17 @@ h1 {
 
     legend {
         padding-bottom: 6px;
-        font-size: 16px;
-        font-weight: 650;
     }
+}
+
+.step-hint {
+    margin-bottom: 12px;
+    color: var(--admin-muted);
+    font-size: 14px;
+}
+
+.create-card {
+    margin-bottom: 14px;
 }
 
 .product-search {

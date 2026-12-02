@@ -4,10 +4,10 @@ import { CommonModule } from '@angular/common';
 import { Component, HostListener, inject, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { NgbActiveModal, NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { Observable, catchError, forkJoin, of, tap } from 'rxjs';
 import { IconsModule } from '../../base/icons/icons.module';
-import { ProductVariantModel } from '../../models/product.model';
+import { ProductModel, ProductVariantModel } from '../../models/product.model';
 import { FilterBrandSchema } from '../../schemas/brand.schema';
 import { FilterCategorySchema } from '../../schemas/category.schema';
 import { FilterCountrySchema } from '../../schemas/country.schema';
@@ -29,7 +29,7 @@ import { ToastService } from '../../services/toast.service';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
 import { AdminArticlesComponent } from '../admin-articles/admin-articles.component';
 import { AdminBannersComponent } from '../admin-banners/admin-banners.component';
-import { AdminBundlesComponent } from '../admin-bundles/admin-bundles.component';
+import { AdminBundlesComponent, BundleCard } from '../admin-bundles/admin-bundles.component';
 import { AdminCatalogPricesComponent } from '../admin-catalog-prices/admin-catalog-prices.component';
 import { AdminCollectionsComponent } from '../admin-collections/admin-collections.component';
 import { AdminOrdersComponent } from '../admin-orders/admin-orders.component';
@@ -154,6 +154,8 @@ export class AdminPanelSwitcherComponent implements OnInit {
     ];
     editorOpen = false;
     editorTab = 'main';
+    creatingBundleCard = false;
+    bundleCard: BundleCard | null = null;
     productStatus = 'all';
     brandFilter = '';
     categoryFilter = '';
@@ -758,6 +760,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
     closeEditor(): boolean {
         if (!this.canLeave()) return false;
         this.editorOpen = false;
+        this.creatingBundleCard = false;
         this.error = null;
         this.resetFileUploads();
         return true;
@@ -766,6 +769,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
     switchModel(modelKey: string) {
         if (this.currentModel === modelKey || !this.closeEditor()) return;
         this.currentModel = modelKey;
+        this.bundleCard = null;
         this.legacyPromotions = false;
         this.searchText = '';
         this.brandFilter = '';
@@ -776,6 +780,19 @@ export class AdminPanelSwitcherComponent implements OnInit {
         this.filteredData = [];
         if (this.hasList) this.loadData();
         else this.loading = false;
+    }
+
+    createBundleCard(): void {
+        this.switchModel('products');
+        if (this.currentModel !== 'products') return;
+        this.openAddModal(true);
+    }
+
+    continueBundleSetup(): void {
+        if (!this.creatingBundleCard || !this.currentProductId || !this.activeVariants(this.editingItem).length) return;
+        const card = { productId: this.currentProductId, title: this.editingItem.title };
+        this.switchModel('bundles');
+        if (this.currentModel === 'bundles') this.bundleCard = card;
     }
 
     loadLegacyPromotions(): void {
@@ -975,7 +992,8 @@ export class AdminPanelSwitcherComponent implements OnInit {
         return path.split('.').reduce((o, p) => (o ? o[p] : undefined), obj);
     }
 
-    openAddModal() {
+    openAddModal(forBundle = false) {
+        this.creatingBundleCard = forBundle;
         this.error = null;
         this.isEditMode = false;
         this.selectedItemId = null;
@@ -999,7 +1017,8 @@ export class AdminPanelSwitcherComponent implements OnInit {
         }
     }
 
-    editItem(item: any) {
+    editItem(item: any, forBundle = false) {
+        this.creatingBundleCard = forBundle;
         this.error = null;
         this.isEditMode = true;
         this.selectedItemId = item.id;
@@ -1085,20 +1104,20 @@ export class AdminPanelSwitcherComponent implements OnInit {
             const productId = this.currentProductId;
             const response = await this.productService.getById(productId).toPromise();
             if (this.currentModel !== 'products' || this.currentProductId !== productId || !this.editorOpen) return;
-            if (response?.data) {
-                this.editingItem = response.data;
-
-                const filteredVariants = this.getFilteredVariants(response.data.variants || []);
-                this.updateVariantsInForm(filteredVariants);
-                const index = this.currentModelData.findIndex(item => item.id === this.currentProductId);
-                if (index !== -1) {
-                    this.currentModelData[index] = response.data;
-                    this.applyFilters();
-                }
-            }
+            if (response?.data) this.showProductVariants(response.data);
         } catch (error) {
             console.error('Error reloading product variants:', error);
             this.toastService.show('Ошибка при обновлении данных продукта', 'error');
+        }
+    }
+
+    private showProductVariants(product: ProductModel): void {
+        this.editingItem = product;
+        this.updateVariantsInForm(this.getFilteredVariants(product.variants));
+        const index = this.currentModelData.findIndex(item => item.id === product.id);
+        if (index !== -1) {
+            this.currentModelData[index] = product;
+            this.applyFilters();
         }
     }
 
@@ -1150,7 +1169,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
         });
     }
 
-    async saveVariant() {
+    async saveVariant(modal?: NgbActiveModal) {
         if (this.variantForm.invalid || this.savingVariant || !this.currentProductId) {
             Object.keys(this.variantForm.controls).forEach(key => {
                 this.variantForm.get(key)?.markAsTouched();
@@ -1170,7 +1189,12 @@ export class AdminPanelSwitcherComponent implements OnInit {
             if (response?.status) {
                 this.toastService.show('Вариант успешно добавлен', 'success');
                 this.variantForm.reset();
-                await this.reloadProductVariants();
+                if (this.creatingBundleCard) {
+                    this.showProductVariants({ ...this.editingItem, variants: [...(this.editingItem.variants || []), response.data] });
+                    modal?.close();
+                } else {
+                    await this.reloadProductVariants();
+                }
             }
         } catch (error) {
             console.error('Error creating variant:', error);
@@ -1289,9 +1313,13 @@ export class AdminPanelSwitcherComponent implements OnInit {
                 this.itemForm.markAsPristine();
                 this.resetFileUploads();
                 if (this.currentModel === 'products' && !this.isEditMode) {
-                    this.editItem(response.data);
+                    this.editItem(response.data, this.creatingBundleCard);
                     this.editorTab = 'prices';
                     this.toastService.show('Товар создан. Добавьте объёмы и цены.', 'success');
+                } else if (this.creatingBundleCard) {
+                    this.editingItem = response.data;
+                    this.itemForm = this.buildForm(response.data);
+                    this.toastService.show('Изменения сохранены', 'success');
                 } else {
                     this.editorOpen = false;
                     this.modalService.dismissAll();
