@@ -172,6 +172,7 @@
                     <app-pagination
                         [totalItems]="(totalItems$ | async) ?? 0"
                         [itemsPerPage]="itemsPerPage"
+                        [pageSizeOptions]="pageSizes"
                         [currentPage]="currentPage"
                         (pageChange)="onPageChange($event)"
                         (itemsPerPageChange)="onItemsPerPageChange($event)"

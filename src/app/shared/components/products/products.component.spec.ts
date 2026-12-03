@@ -280,6 +280,25 @@ describe('Rendered catalog filters and quick view', () => {
             expect(products.calls.mostRecent()?.args[0].page).toBe(1);
         }));
     }
+    it('uses complete rows for the page sizes and returns to page one after a size change', () => {
+        products.and.returnValue(of({ data: [{ id: 'cream', title: 'Крем', variants: [] }], length: 60 }));
+        const fixture = createFixture();
+        const page: HTMLElement = fixture.nativeElement;
+        const size = page.querySelector<HTMLSelectElement>('#itemsPerPage')!;
+        expect(Array.from(size.options, option => option.value)).toEqual(['12', '24', '48']);
+        expect(size.value).toBe('12');
+        expect(products.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ limit: 12, page: 1 }));
+
+        page.querySelector<HTMLButtonElement>('[aria-label="Следующая страница"]')!.click();
+        fixture.detectChanges();
+        expect(products.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ limit: 12, page: 2 }));
+
+        size.value = '24';
+        size.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        expect(products.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ limit: 24, page: 1 }));
+    });
+
     it('opens quick view from the product link with the customer selected variant id', () => {
         const fixture = createFixture();
         const modal = { componentInstance: {} as Record<string, unknown> };
