@@ -45,12 +45,7 @@
     }
 }
 .catalog-sidebar {
-    position: sticky;
-    top: calc(var(--sf-header-height, 185px) + 18px);
     align-self: start;
-    max-height: calc(100dvh - var(--sf-header-height, 185px) - 36px);
-    overflow-y: auto;
-    scrollbar-width: thin;
     padding-top: 10px;
 }
 .filters-heading {
