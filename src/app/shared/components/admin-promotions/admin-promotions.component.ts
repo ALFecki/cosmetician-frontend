@@ -1,3 +1,4 @@
+import { AdminListPage, AdminPaginationComponent } from '../admin-pagination/admin-pagination.component';
 import { formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, OnInit, ViewChild, inject, output } from '@angular/core';
@@ -39,11 +40,13 @@ function includesProduct(promotion: AdminPromotionInput, id: string): boolean {
 
 @Component({
     selector: 'app-admin-promotions',
-    imports: [ReactiveFormsModule, IconsModule],
+    imports: [AdminPaginationComponent, ReactiveFormsModule, IconsModule],
     templateUrl: './admin-promotions.component.html',
     styleUrl: './admin-promotions.component.scss',
 })
 export class AdminPromotionsComponent implements OnInit {
+    readonly listPage = new AdminListPage();
+
     readonly unavailable = output<void>();
     private readonly api = inject(AdminPromotionService);
     private readonly destroyRef = inject(DestroyRef);

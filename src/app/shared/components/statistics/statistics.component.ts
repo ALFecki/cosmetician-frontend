@@ -1,3 +1,4 @@
+import { AdminListPage, AdminPaginationComponent } from '../admin-pagination/admin-pagination.component';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -19,11 +20,13 @@ import { CategoryModel } from '../../models/category.model';
 
 @Component({
     selector: 'app-statistics',
-    imports: [CommonModule, ReactiveFormsModule, IconsModule],
+    imports: [AdminPaginationComponent, CommonModule, ReactiveFormsModule, IconsModule],
     templateUrl: './statistics.component.html',
     styleUrl: './statistics.component.scss',
 })
 export class StatisticsComponent implements OnInit {
+    readonly listPage = new AdminListPage();
+
     filterForm!: FormGroup;
     loading = false;
     error: string | null = null;
@@ -83,6 +86,7 @@ export class StatisticsComponent implements OnInit {
     }
 
     loadStatistics(): void {
+        this.listPage.page = 1;
         this.loading = true;
         this.error = null;
 
@@ -150,6 +154,7 @@ export class StatisticsComponent implements OnInit {
     }
 
     setActiveSection(section: 'summary' | 'profitability' | 'roi' | 'turnover'): void {
+        this.listPage.page = 1;
         this.activeSection = section;
     }
 

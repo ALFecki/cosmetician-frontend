@@ -1,14 +1,15 @@
 import { CartItemInput, CartQuote, CheckoutRequest, QuoteRequest } from '../models/checkout.model';
 import { PersonModel } from '../models/person.model';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, firstValueFrom, from, map, Observable, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ListResponse, SingleResponse } from '../base/schemas/base_schema';
 import { DataService } from '../base/services/data.service';
-import { OrderMinimalModel, OrderModel } from '../models/order.model';
+import { AdminOrderPage, AdminOrderSort, OrderMinimalModel, OrderModel } from '../models/order.model';
 import { CreateOrderSchema, FilterOrderSchema, UpdateOrderSchema } from '../schemas/order.schema';
 import { ToastService } from './toast.service';
+import { SKIP_GLOBAL_LOADER } from '../interceptors/loader.interceptor';
 
 @Injectable({
     providedIn: 'root',
@@ -67,6 +68,13 @@ export class OrderService extends DataService<OrderModel, CreateOrderSchema, Upd
             return of(this.currentOrder.products.length);
         }
         return of(0);
+    }
+
+    getAdminPage(params: { page: number; limit: number; status: string; q: string; sort: AdminOrderSort }): Observable<AdminOrderPage> {
+        return this.http.post<AdminOrderPage>(`${environment.server_url}/admin/orders/search`, params, {
+            context: new HttpContext().set(SKIP_GLOBAL_LOADER, true),
+            timeout: 15_000,
+        });
     }
 
     getAllMinimal(filter: FilterOrderSchema | null = null): Observable<OrderMinimalModel[]> {

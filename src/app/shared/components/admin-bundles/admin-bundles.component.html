@@ -299,7 +299,7 @@
         <p class="muted">Наборов пока нет.</p>
     } @else if (bundles.length) {
         <ul class="surface bundle-list list-unstyled" aria-label="Сохранённые наборы">
-            @for (bundle of bundles; track bundle.productId) {
+            @for (bundle of listPage.items(bundles); track bundle.productId) {
                 <li>
                     <button
                         class="btn btn-light result bundle-preview"
@@ -346,5 +346,10 @@
                 </li>
             }
         </ul>
+        <app-admin-pagination
+            [total]="bundles.length"
+            [page]="listPage.current(bundles.length)"
+            (pageChange)="listPage.page = $event"
+        ></app-admin-pagination>
     }
 }

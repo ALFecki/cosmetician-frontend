@@ -1,3 +1,4 @@
+import { AdminListPage, AdminPaginationComponent } from '../admin-pagination/admin-pagination.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -58,11 +59,13 @@ function suggestSlug(title: string): string {
 
 @Component({
     selector: 'app-admin-collections',
-    imports: [ReactiveFormsModule],
+    imports: [AdminPaginationComponent, ReactiveFormsModule],
     templateUrl: './admin-collections.component.html',
     styleUrl: './admin-collections.component.scss',
 })
 export class AdminCollectionsComponent implements OnInit {
+    readonly listPage = new AdminListPage();
+
     private readonly api = inject(AdminCollectionService);
     private readonly productApi = inject(AdminPromotionService);
     private readonly destroyRef = inject(DestroyRef);

@@ -1,3 +1,4 @@
+import { AdminListPage, AdminPaginationComponent } from '../admin-pagination/admin-pagination.component';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
@@ -20,11 +21,14 @@ import { ImageUrlPipe } from '../../utils/image-url.pipe';
 
 @Component({
     selector: 'app-admin-articles',
-    imports: [ArticleContentComponent, DatePipe, ImageUrlPipe, ReactiveFormsModule],
+    imports: [AdminPaginationComponent, ArticleContentComponent, DatePipe, ImageUrlPipe, ReactiveFormsModule],
     templateUrl: './admin-articles.component.html',
     styleUrl: './admin-articles.component.scss',
 })
 export class AdminArticlesComponent implements OnInit {
+    readonly listPage = new AdminListPage();
+    readonly featuredPage = new AdminListPage();
+
     private readonly api = inject(ArticleService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly forms = inject(FormBuilder).nonNullable;

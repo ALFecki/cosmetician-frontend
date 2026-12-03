@@ -15,10 +15,13 @@ export class GenericTableComponent implements OnChanges {
     @Input() data: any[] = [];
     @Input() columns: { key: string; title: string; type?: string }[] = [];
     @Input() key = '';
+    @Input() page = 1;
+    @Input() pageSize = 0;
 
     @Output() editItem = new EventEmitter<any>();
     @Output() deleteItem = new EventEmitter<any>();
     @Output() cascadeDeleteItem = new EventEmitter<any>();
+    @Output() sortChange = new EventEmitter<void>();
     @Output() restoreItem = new EventEmitter<any>();
 
     expandedCells = new Set<string>();
@@ -36,6 +39,10 @@ export class GenericTableComponent implements OnChanges {
                 this.applySorting();
             }
         }
+    }
+
+    get pagedData(): any[] {
+        return this.pageSize ? this.sortedData.slice((this.page - 1) * this.pageSize, this.page * this.pageSize) : this.sortedData;
     }
 
     onEdit(item: any): void {
@@ -71,6 +78,7 @@ export class GenericTableComponent implements OnChanges {
         }
 
         this.applySorting();
+        this.sortChange.emit();
     }
 
     private applySorting(): void {

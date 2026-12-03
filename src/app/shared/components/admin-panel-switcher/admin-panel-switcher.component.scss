@@ -433,20 +433,6 @@ summary:focus-visible {
     height: 34px;
     width: 32px;
 }
-.pagination-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-top: 1px solid var(--admin-line);
-    padding: 14px 20px;
-    font-size: 11px;
-    color: #8b8e88;
-    div {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-    }
-}
 .empty-state {
     text-align: center;
     padding: 60px 20px;

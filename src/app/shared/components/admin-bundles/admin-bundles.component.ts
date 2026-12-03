@@ -1,3 +1,4 @@
+import { AdminListPage, AdminPaginationComponent } from '../admin-pagination/admin-pagination.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -15,11 +16,13 @@ const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'BYN
 
 @Component({
     selector: 'app-admin-bundles',
-    imports: [ImageUrlPipe, ReactiveFormsModule],
+    imports: [AdminPaginationComponent, ImageUrlPipe, ReactiveFormsModule],
     templateUrl: './admin-bundles.component.html',
     styleUrl: './admin-bundles.component.scss',
 })
 export class AdminBundlesComponent implements OnInit {
+    readonly listPage = new AdminListPage();
+
     private readonly api = inject(AdminBundleService);
     private readonly productSearchApi = inject(AdminPromotionService);
     private readonly productApi = inject(ProductService);

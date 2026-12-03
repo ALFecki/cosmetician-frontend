@@ -1,3 +1,4 @@
+import { AdminListPage, AdminPaginationComponent } from '../admin-pagination/admin-pagination.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, TemplateRef, ViewChild, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -32,11 +33,13 @@ function parseBasisPoints(percent: string): number | null {
 
 @Component({
     selector: 'app-admin-catalog-prices',
-    imports: [FormsModule, IconsModule],
+    imports: [AdminPaginationComponent, FormsModule, IconsModule],
     templateUrl: './admin-catalog-prices.component.html',
     styleUrl: './admin-catalog-prices.component.scss',
 })
 export class AdminCatalogPricesComponent implements OnInit {
+    readonly previewPage = new AdminListPage();
+
     readonly products = input.required<CatalogProduct[]>();
     readonly brands = input.required<CatalogBrand[]>();
     readonly disabled = input(false);
@@ -180,6 +183,7 @@ export class AdminCatalogPricesComponent implements OnInit {
             )
             .subscribe({
                 next: preview => {
+                    this.previewPage.page = 1;
                     this.preview = preview;
                     this.receipt = { ...change, operationId: preview.operationId, revision: preview.revision };
                 },

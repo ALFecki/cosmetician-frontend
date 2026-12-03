@@ -1,3 +1,4 @@
+import { AdminListPage, AdminPaginationComponent } from '../admin-pagination/admin-pagination.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, Injector, OnDestroy, OnInit, afterNextRender, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -14,11 +15,13 @@ const hexColor = /^#[0-9a-f]{6}$/i;
 
 @Component({
     selector: 'app-admin-banners',
-    imports: [BannerSlideComponent, ImageUrlPipe, ReactiveFormsModule],
+    imports: [AdminPaginationComponent, BannerSlideComponent, ImageUrlPipe, ReactiveFormsModule],
     templateUrl: './admin-banners.component.html',
     styleUrl: './admin-banners.component.scss',
 })
 export class AdminBannersComponent implements OnInit, OnDestroy {
+    readonly listPage = new AdminListPage();
+
     private readonly api = inject(BannerService);
     private readonly forms = inject(FormBuilder).nonNullable;
     private readonly destroyRef = inject(DestroyRef);
@@ -251,6 +254,7 @@ export class AdminBannersComponent implements OnInit, OnDestroy {
             .subscribe({
                 next: () => {
                     this.banners = this.savedBanners = this.savedBanners.filter(item => item.id !== banner.id);
+                    this.listPage.page = this.listPage.current(this.banners.length);
                     this.saving = false;
                     this.closeEditor();
                     this.feedback = 'Баннер удалён.';
@@ -268,10 +272,17 @@ export class AdminBannersComponent implements OnInit, OnDestroy {
         const ordered = [...this.banners];
         [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
         this.banners = ordered;
+        this.listPage.page = Math.floor(target / this.listPage.size) + 1;
         this.error = '';
         this.orderError = false;
         this.feedback = `${this.name(ordered[target])}. Место ${target + 1} из ${ordered.length}.`;
-        afterNextRender(() => (focused.disabled ? alternative : focused).focus(), { injector: this.injector });
+        afterNextRender(
+            () => {
+                if (focused.isConnected) (focused.disabled ? alternative : focused).focus();
+                else this.listHeading()?.nativeElement.focus();
+            },
+            { injector: this.injector },
+        );
     }
 
     cancelOrder(): void {

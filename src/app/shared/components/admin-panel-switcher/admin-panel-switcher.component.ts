@@ -1,3 +1,4 @@
+import { AdminPaginationComponent, adminPageSize } from '../admin-pagination/admin-pagination.component';
 import { CommonModule } from '@angular/common';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -78,6 +79,7 @@ interface ModelConfig {
     templateUrl: './admin-panel-switcher.component.html',
     styleUrl: './admin-panel-switcher.component.scss',
     imports: [
+        AdminPaginationComponent,
         CommonModule,
         FormsModule,
         ReactiveFormsModule,
@@ -159,7 +161,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
     categoryFilter = '';
     sortOrder = 'title';
     page = 1;
-    readonly pageSize = 20;
+    readonly pageSize = adminPageSize;
     compact = false;
     currentModel = 'products';
     private readonly route = inject(ActivatedRoute, { optional: true });
@@ -655,7 +657,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
     get pageCount(): number {
         return Math.max(1, Math.ceil(this.filteredData.length / this.pageSize));
     }
-    get pagedProducts(): any[] {
+    get pagedData(): any[] {
         return this.filteredData.slice((this.page - 1) * this.pageSize, this.page * this.pageSize);
     }
     get editorFields() {

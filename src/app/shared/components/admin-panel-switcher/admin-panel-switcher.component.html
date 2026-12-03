@@ -141,6 +141,8 @@
             } @else if (currentModel === 'promotions' && !legacyPromotions) {
                 <ng-container *ngTemplateOutlet="sectionTabs"></ng-container>
                 <app-admin-promotions (unavailable)="loadLegacyPromotions()"></app-admin-promotions>
+            } @else if (currentModel === 'orders') {
+                <app-admin-orders></app-admin-orders>
             } @else if (currentModel === 'articles') {
                 <app-admin-articles></app-admin-articles>
             } @else if (currentModel === 'collections') {
@@ -204,9 +206,6 @@
                 }
                 @if (currentModel === 'statistics') {
                     <app-statistics></app-statistics>
-                }
-                @if (currentModel === 'orders') {
-                    <app-admin-orders></app-admin-orders>
                 }
                 @if (hasList) {
                     <section class="list-card" [class.compact]="compact">
@@ -301,7 +300,7 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        @for (product of pagedProducts; track product.id) {
+                                        @for (product of pagedData; track product.id) {
                                             <tr>
                                                 <td>
                                                     <button class="product-link" (click)="editItem(product)">
@@ -350,30 +349,12 @@
                                     </tbody>
                                 </table>
                             </div>
-                            <footer class="pagination-bar">
-                                <span>Найдено: {{ filteredData.length }}</span>
-                                <div>
-                                    <button
-                                        class="btn btn-light btn-sm"
-                                        aria-label="Предыдущая страница"
-                                        (click)="page = page - 1"
-                                        [disabled]="page <= 1"
-                                    >
-                                        <i-bs name="chevron-left"></i-bs></button
-                                    ><span>{{ page }} из {{ pageCount }}</span
-                                    ><button
-                                        class="btn btn-light btn-sm"
-                                        aria-label="Следующая страница"
-                                        (click)="page = page + 1"
-                                        [disabled]="page >= pageCount"
-                                    >
-                                        <i-bs name="chevron-right"></i-bs>
-                                    </button>
-                                </div>
-                            </footer>
                         } @else {
                             <app-generic-table
                                 [data]="filteredData"
+                                [page]="page"
+                                [pageSize]="pageSize"
+                                (sortChange)="page = 1"
                                 [columns]="currentModelColumns"
                                 [key]="currentModel"
                                 (editItem)="editItem($event)"
@@ -381,6 +362,11 @@
                                 (cascadeDeleteItem)="openCascadeDeleteModal($event)"
                             ></app-generic-table>
                         }
+                        <app-admin-pagination
+                            [total]="filteredData.length"
+                            [page]="page"
+                            (pageChange)="page = $event"
+                        ></app-admin-pagination>
                     </section>
                 }
             }
