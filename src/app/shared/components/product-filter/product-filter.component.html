@@ -1,156 +1,102 @@
-<div class="filter-container">
-    <div class="card">
-        <div class="card-body">
-            <div class="filter-grid">
-                <div class="filter-item">
-                    <label for="searchName" class="form-label">
-                        <i class="bi bi-search me-1"></i>
-                        Поиск
-                    </label>
-                    <input
-                        type="text"
-                        class="form-control"
-                        id="searchName"
-                        placeholder="Название товара..."
-                        [(ngModel)]="filterData.title"
-                        (input)="applyFilter()"
-                    />
-                </div>
-
-                <div class="filter-item">
-                    <label for="brandsFilter" class="form-label">
-                        <i class="bi bi-tag me-1"></i>
-                        Бренды
-                    </label>
-                    <div id="brandsFilter" class="filter-scroll-container">
-                        @for (brand of brands; track brand) {
-                            <div class="form-check">
-                                <input
-                                    class="form-check-input"
-                                    type="checkbox"
-                                    [id]="'brand-' + brand.id"
-                                    [checked]="isBrandSelected(brand.id)"
-                                    (change)="toggleBrand(brand.id); applyFilter()"
-                                />
-                                <label class="form-check-label" [for]="'brand-' + brand.id">
-                                    {{ brand.title }}
-                                </label>
-                            </div>
+<form #filterForm class="filter-form" (ngSubmit)="applyFilters(filterForm)">
+    <div class="filter-fields">
+        <label class="filter-search">
+            <span>Название товара</span>
+            <input type="search" class="form-control" name="title" placeholder="Например, крем" [(ngModel)]="filterData.title" />
+        </label>
+        @for (group of groups; track group.field) {
+            @if (choices[group.field]; as allOptions) {
+                @if (allOptions.length) {
+                    <details>
+                        <summary>
+                            {{ group.label }}
+                            @if (filterData[group.field]?.length; as count) {
+                                <span class="filter-count">{{ count }}</span>
+                            }
+                        </summary>
+                        @if (group.field === 'brandId' && allOptions.length > 6) {
+                            <input
+                                type="search"
+                                class="form-control brand-search"
+                                name="brandSearch"
+                                aria-label="Найти бренд"
+                                placeholder="Найти бренд"
+                                [(ngModel)]="brandSearch"
+                                (keydown.enter)="$event.preventDefault()"
+                            />
                         }
-                    </div>
-                </div>
-
-                <div class="filter-item">
-                    <label for="categoriesFilter" class="form-label">
-                        <i class="bi bi-grid-3x3-gap me-1"></i>
-                        Категории
-                    </label>
-                    <div id="categoriesFilter" class="filter-scroll-container">
-                        @for (category of categories; track category) {
-                            <div class="form-check">
-                                <input
-                                    class="form-check-input"
-                                    type="checkbox"
-                                    [id]="'category-' + category.id"
-                                    [checked]="isCategorySelected(category.id)"
-                                    (change)="toggleCategory(category.id); applyFilter()"
-                                />
-                                <label class="form-check-label" [for]="'category-' + category.id">
-                                    {{ category.title }}
+                        <div class="filter-options">
+                            @for (option of options(group.field); track option.id) {
+                                <label class="filter-option">
+                                    <input
+                                        type="checkbox"
+                                        class="form-check-input"
+                                        [checked]="filterData[group.field]?.includes(option.id) ?? false"
+                                        (change)="toggleChoice(group.field, option.id)"
+                                    />
+                                    <span>{{ option.title }}</span>
                                 </label>
-                            </div>
-                        }
-                    </div>
-                </div>
-
-                <div class="filter-item">
-                    <label for="productScopesFilter" class="form-label">
-                        <i class="bi bi-globe me-1"></i>
-                        Области применения
+                            } @empty {
+                                <p class="filter-empty">Бренд не найден</p>
+                            }
+                        </div>
+                    </details>
+                }
+            }
+        }
+        @for (range of ranges; track range.min) {
+            <details>
+                <summary>
+                    {{ range.label }}, {{ range.unit }}
+                    @if ((filterData[range.min] ?? filterData[range.max] ?? null) !== null) {
+                        <span class="filter-count">1</span>
+                    }
+                </summary>
+                <div class="filter-range">
+                    <label>
+                        От
+                        <input
+                            type="number"
+                            min="0"
+                            class="form-control"
+                            [name]="range.min"
+                            [attr.name]="range.min"
+                            [step]="range.step"
+                            inputmode="decimal"
+                            [attr.aria-label]="range.label + ' от, ' + range.unit"
+                            [attr.aria-invalid]="rangeError(range) ? 'true' : null"
+                            [(ngModel)]="filterData[range.min]"
+                        />
                     </label>
-                    <div id="productScopesFilter" class="filter-scroll-container">
-                        @for (productScope of productScopes; track productScope) {
-                            <div class="form-check">
-                                <input
-                                    class="form-check-input"
-                                    type="checkbox"
-                                    [id]="'productScope-' + productScope.id"
-                                    [checked]="isProductScopeSelected(productScope.id)"
-                                    (change)="toggleProductScope(productScope.id); applyFilter()"
-                                />
-                                <label class="form-check-label" [for]="'productScope-' + productScope.id">
-                                    {{ productScope.title }}
-                                </label>
-                            </div>
-                        }
-                    </div>
-                </div>
-
-                <div class="filter-item filter-item-compact">
-                    <label for="minPrice" class="form-label">
-                        <i class="bi bi-currency-exchange me-1"></i>
-                        Цена
+                    <label>
+                        До
+                        <input
+                            type="number"
+                            min="0"
+                            class="form-control"
+                            [name]="range.max"
+                            [attr.name]="range.max"
+                            [step]="range.step"
+                            inputmode="decimal"
+                            [attr.aria-label]="range.label + ' до, ' + range.unit"
+                            [attr.aria-invalid]="rangeError(range) ? 'true' : null"
+                            [(ngModel)]="filterData[range.max]"
+                        />
                     </label>
-                    <div class="input-group-range">
-                        <input
-                            type="number"
-                            class="form-control"
-                            id="minPrice"
-                            placeholder="От"
-                            [(ngModel)]="filterData.minPrice"
-                            (input)="applyFilter()"
-                        />
-                        <span class="range-separator">—</span>
-                        <input
-                            type="number"
-                            class="form-control"
-                            id="maxPrice"
-                            aria-label="Максимальная цена"
-                            placeholder="До"
-                            [(ngModel)]="filterData.maxPrice"
-                            (input)="applyFilter()"
-                        />
-                    </div>
                 </div>
-
-                <div class="filter-item filter-item-compact">
-                    <label for="minVolume" class="form-label">
-                        <i class="bi bi-droplet me-1"></i>
-                        Объем (мл)
-                    </label>
-                    <div class="input-group-range">
-                        <input
-                            type="number"
-                            class="form-control"
-                            id="minVolume"
-                            placeholder="От"
-                            [(ngModel)]="filterData.minVolume"
-                            (input)="applyFilter()"
-                        />
-                        <span class="range-separator">—</span>
-                        <input
-                            type="number"
-                            class="form-control"
-                            id="maxVolume"
-                            aria-label="Максимальный объём"
-                            placeholder="До"
-                            [(ngModel)]="filterData.maxVolume"
-                            (input)="applyFilter()"
-                        />
-                    </div>
-                </div>
-            </div>
-
-            <div class="filter-actions">
-                <button class="btn btn-secondary" (click)="resetFilter()">
-                    <i class="bi bi-arrow-clockwise me-1"></i>
-                    Сбросить
-                </button>
-                <!-- <button class="btn btn-primary" (click)="applyFilter()">
-                    <i class="bi bi-check-lg me-1"></i>
-                    Применить
-                </button> -->
-            </div>
-        </div>
+                @if (rangeError(range); as error) {
+                    <p class="filter-error" aria-live="polite">{{ error }}</p>
+                }
+            </details>
+        }
+        <label class="filter-option filter-promo">
+            <input type="checkbox" class="form-check-input" name="promo" [(ngModel)]="filterData.hasPromotion" />
+            <span>Только товары по акции</span>
+        </label>
     </div>
-</div>
+
+    <div class="filter-actions">
+        <button type="button" class="btn reset-filters" (click)="resetDraft()">Сбросить</button>
+        <button type="submit" class="btn apply-filters">Показать товары</button>
+    </div>
+</form>

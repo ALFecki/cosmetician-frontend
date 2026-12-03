@@ -1,3 +1,4 @@
+@let appliedFilters = activeFilters;
 @if (!isCurated && !categoryId && !brandId) {
     <header class="sf-container sf-page-header">
         <nav aria-label="Навигационная цепочка" class="catalog-breadcrumb">
@@ -14,8 +15,8 @@
             <p>Найдите своё средство — по потребности, бренду или привычному этапу ухода.</p>
         }
         <nav class="catalog-tabs" aria-label="Разделы каталога">
-            <a routerLink="/products" [attr.aria-current]="bundlesOnly ? null : 'page'">Все товары</a>
-            <a routerLink="/bundles" [attr.aria-current]="bundlesOnly ? 'page' : null">Наборы</a>
+            <a routerLink="/products" queryParamsHandling="preserve" [attr.aria-current]="bundlesOnly ? null : 'page'">Все товары</a>
+            <a routerLink="/bundles" queryParamsHandling="preserve" [attr.aria-current]="bundlesOnly ? 'page' : null">Наборы</a>
         </nav>
     </header>
 }
@@ -26,7 +27,7 @@
                 <h2>Фильтры</h2>
             </div>
             @if (!showFilters) {
-                <app-product-filter [initialFilters]="filterOptions" (filterChange)="onFilterChange($event)"></app-product-filter>
+                <app-product-filter [choices]="choices" [initialFilters]="filterOptions" (filterChange)="onFilterChange($event)" />
             }
             <div class="filter-help">
                 <h3>Сложно выбрать?</h3>
@@ -46,19 +47,34 @@
                     (click)="toggleFilters()"
                 >
                     Фильтры
-                    @if (activeFiltersCount) {
-                        <span>{{ activeFiltersCount }}</span>
+                    @if (appliedFilters.length) {
+                        <span>{{ appliedFilters.length }}</span>
                     }</button
                 ><span class="results-count" aria-live="polite">Найдено {{ (totalItems$ | async) ?? 0 }} товаров</span
                 ><label class="sort-controls"
                     >Сначала
-                    <select class="form-select" aria-label="Сортировка товаров" [(ngModel)]="sortBy" (change)="onSortChange(sortBy)">
+                    <select class="form-select" aria-label="Сортировка товаров" [ngModel]="sortBy" (ngModelChange)="onSortChange($event)">
                         <option value="title">по названию</option>
                         <option value="price-asc">дешевле</option>
                         <option value="price-desc">дороже</option>
                         <option value="createdAt">новинки</option>
                     </select></label
                 >
+            </div>
+        }
+        @if (!isCurated && appliedFilters.length) {
+            <div class="active-filters" aria-label="Применённые фильтры" role="group">
+                @for (chip of appliedFilters; track $index) {
+                    <button
+                        type="button"
+                        class="filter-chip"
+                        [attr.aria-label]="'Убрать фильтр ' + chip.label"
+                        (click)="removeFilter(chip.remove)"
+                    >
+                        {{ chip.label }} <span aria-hidden="true">×</span>
+                    </button>
+                }
+                <button type="button" class="clear-filters" (click)="resetFilters()">Сбросить всё</button>
             </div>
         }
         @if (products$ | async; as products) {
@@ -182,7 +198,11 @@
         <button type="button" class="filter-close" ngbAutofocus (click)="panel.close()" aria-label="Закрыть фильтры">×</button>
     </div>
     <div class="offcanvas-body">
-        <app-product-filter [initialFilters]="filterOptions" (filterChange)="onFilterChange($event)"></app-product-filter
-        ><button type="button" class="btn btn-primary apply-filters" (click)="panel.close()">Показать товары</button>
+        <app-product-filter
+            class="panel-filters"
+            [choices]="choices"
+            [initialFilters]="filterOptions"
+            (filterChange)="onFilterChange($event)"
+        />
     </div>
 </ng-template>
