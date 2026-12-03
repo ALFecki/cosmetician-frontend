@@ -60,7 +60,8 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
     @Input() curatedProducts?: ProductModel[];
     @Input() bundlesOnly = false;
     selectedProduct: ProductModel | null = null;
-    itemsPerPage = 10;
+    protected readonly pageSizes = [12, 24, 48];
+    itemsPerPage = this.pageSizes[0];
     currentPage = 1;
     totalItems$: Observable<number> = of(0);
     filterOptions: FilterProductSchema = {};
