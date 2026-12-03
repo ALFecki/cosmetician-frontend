@@ -1,9 +1,10 @@
+import { Location } from '@angular/common';
 import { ApplicationRef } from '@angular/core';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { NavigationEnd, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { NgbConfig, NgbModal, NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap';
-import { of } from 'rxjs';
+import { filter, firstValueFrom, of } from 'rxjs';
 import { ProductsComponent } from './products.component';
 import { routes } from '../../../app.routes';
 import { ProductModel } from '../../models/product.model';
@@ -17,8 +18,11 @@ import { AuthService } from '../../services/auth.service';
 import { LoginModalService } from '../../services/login-modal.service';
 import { MaintenanceService } from '../../services/maintenance.service';
 
+const brandId = '93e8c310-964b-493f-ad25-d3f9c9b9334a';
+const secondBrandId = '54e82bd9-c660-46de-a1af-010bd7fe3132';
+const categoryId = '5f691ad0-b55e-482b-9778-66c41a207922';
+
 describe('Rendered catalog filters and quick view', () => {
-    let fixture: ComponentFixture<ProductsComponent>;
     let products: jasmine.Spy;
     beforeEach(() => {
         spyOnProperty(window, 'innerWidth').and.returnValue(390);
@@ -29,8 +33,19 @@ describe('Rendered catalog filters and quick view', () => {
             providers: [
                 provideRouter(routes.filter(route => route.path === 'products' || route.path === 'bundles')),
                 { provide: ProductService, useValue: { getAll: products } },
-                { provide: BrandService, useValue: { getAll: () => of({ data: [{ id: 'brand', title: 'Brand' }] }) } },
-                { provide: CategoryService, useValue: { getAll: () => of({ data: [] }) } },
+                {
+                    provide: BrandService,
+                    useValue: {
+                        getAll: () =>
+                            of({
+                                data: [
+                                    { id: brandId, title: 'Phyris' },
+                                    { id: secondBrandId, title: 'Magiray' },
+                                ],
+                            }),
+                    },
+                },
+                { provide: CategoryService, useValue: { getAll: () => of({ data: [{ id: categoryId, title: 'Увлажнение' }] }) } },
                 { provide: ProductScopeService, useValue: { getAll: () => of({ data: [] }) } },
                 { provide: CartService, useValue: { addingVariantId: () => null } },
                 { provide: AuthService, useValue: {} },
@@ -39,15 +54,17 @@ describe('Rendered catalog filters and quick view', () => {
             ],
         });
         TestBed.inject(NgbConfig).animation = false;
-        fixture = TestBed.createComponent(ProductsComponent);
-        fixture.detectChanges();
     });
     afterEach(() => {
         TestBed.inject(NgbOffcanvas).dismiss();
         TestBed.inject(NgbModal).dismissAll();
-        fixture.destroy();
     });
-    function open() {
+    function createFixture() {
+        const fixture = TestBed.createComponent(ProductsComponent);
+        fixture.detectChanges();
+        return fixture;
+    }
+    function open(fixture: ComponentFixture<ProductsComponent>) {
         const opener: HTMLButtonElement = fixture.nativeElement.querySelector('.open-filters');
         opener.style.display = 'block';
         opener.focus();
@@ -59,7 +76,8 @@ describe('Rendered catalog filters and quick view', () => {
     }
     for (const action of ['close', 'Escape', 'backdrop']) {
         it(`opens a modal filter panel and restores focus after ${action}`, fakeAsync(() => {
-            const opener = open();
+            const fixture = createFixture();
+            const opener = open(fixture);
             const panel = document.querySelector<HTMLElement>('ngb-offcanvas-panel');
             expect(panel).not.toBeNull();
             expect(panel?.contains(document.activeElement)).toBeTrue();
@@ -78,7 +96,7 @@ describe('Rendered catalog filters and quick view', () => {
         }));
     }
     it('contains keyboard focus inside the mobile panel', fakeAsync(() => {
-        open();
+        open(createFixture());
         const panel = document.querySelector<HTMLElement>('ngb-offcanvas-panel');
         const close = panel?.querySelector<HTMLButtonElement>('[aria-label="Закрыть фильтры"]');
         const apply = panel?.querySelector<HTMLButtonElement>('.apply-filters');
@@ -90,69 +108,165 @@ describe('Rendered catalog filters and quick view', () => {
         apply?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
         expect(document.activeElement).toBe(close ?? null);
     }));
-    it('updates persistent child fields and the next emitted query after a parent reset', fakeAsync(() => {
-        const input: HTMLInputElement = fixture.nativeElement.querySelector('#searchName');
-        input.value = 'missing';
-        input.dispatchEvent(new Event('input'));
-        tick();
-        fixture.detectChanges();
-        expect(fixture.componentInstance.filterOptions.title).toBe('missing');
-        const checkbox: HTMLInputElement = fixture.nativeElement.querySelector('#brand-brand');
-        checkbox.click();
-        tick();
-        fixture.detectChanges();
-        expect(fixture.componentInstance.filterOptions.brandId).toEqual(['brand']);
-        const minimum: HTMLInputElement = fixture.nativeElement.querySelector('#minPrice');
-        minimum.value = '10';
-        minimum.dispatchEvent(new Event('input'));
-        tick();
-        fixture.detectChanges();
+    it('loads URL filters and restores both the results and form when going back', async () => {
+        const harness = await RouterTestingHarness.create('/products');
         products.calls.reset();
-        fixture.nativeElement.querySelector('.empty-state button').click();
-        tick();
-        fixture.detectChanges();
-        tick();
-        expect(input.value).toBe('');
-        expect(checkbox.checked).toBeFalse();
-        expect(minimum.value).toBe('');
-        expect(products).toHaveBeenCalledTimes(1);
-        input.value = 'fresh';
+        await harness.navigateByUrl(
+            '/products?brand=' +
+                brandId +
+                '&brand=' +
+                secondBrandId +
+                '&category=' +
+                categoryId +
+                '&q=крем&minPrice=0&maxPrice=120.50&minVolume=1.5&promo=true&sort=price-desc&utm_source=chat',
+        );
+        expect(products).toHaveBeenCalledOnceWith(
+            jasmine.objectContaining({
+                title: 'крем',
+                brandId: [brandId, secondBrandId],
+                categoryId: [categoryId],
+                minPrice: 0,
+                maxPrice: 120.5,
+                minVolume: 1.5,
+                hasPromotion: true,
+                sort: '-price',
+                page: 1,
+            }),
+        );
+        const page = harness.routeNativeElement!;
+        const input = page.querySelector<HTMLInputElement>('app-product-filter input[name="title"]')!;
+        expect(input.value).toBe('крем');
+        expect(page.querySelector('.active-filters')?.textContent).toContain('Phyris');
+        page.querySelector<HTMLButtonElement>('.active-filters button[aria-label="Убрать фильтр Phyris"]')!.click();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(products.calls.mostRecent().args[0].brandId).toEqual([secondBrandId]);
+        const router = TestBed.inject(Router);
+        expect(router.parseUrl(router.url).queryParams['utm_source']).toBe('chat');
+
+        router.setUpLocationChangeListener();
+        const restored = firstValueFrom(router.events.pipe(filter(event => event instanceof NavigationEnd)));
+        TestBed.inject(Location).back();
+        await restored;
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(products.calls.mostRecent().args[0].brandId).toEqual([brandId, secondBrandId]);
+        expect(page.querySelector('.active-filters')?.textContent).toContain('Phyris');
+    });
+
+    it('only applies mobile edits on submit, then clears the URL on reset', async () => {
+        const harness = await RouterTestingHarness.create('/products?q=крем&promo=true&utm_source=chat');
+        const page = harness.routeNativeElement!;
+        const router = TestBed.inject(Router);
+        const opener = page.querySelector<HTMLButtonElement>('.open-filters')!;
+        products.calls.reset();
+        opener.click();
+        TestBed.inject(ApplicationRef).tick();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        const panel = document.querySelector<HTMLElement>('ngb-offcanvas-panel')!;
+        const input = panel.querySelector<HTMLInputElement>('input[name="title"]')!;
+        expect(input.value).toBe('крем');
+        input.value = 'сыворотка';
         input.dispatchEvent(new Event('input'));
-        tick();
-        fixture.detectChanges();
-        const query = products.calls.mostRecent().args[0];
-        expect(query.title).toBe('fresh');
-        expect(query.brandId).toBeUndefined();
-        expect(query.minPrice).toBeUndefined();
-    }));
-    it('serves the bundles tab through the catalog and keeps its filter through search and reset', async () => {
+        harness.detectChanges();
+        expect(products).not.toHaveBeenCalled();
+        panel.querySelector<HTMLButtonElement>('[aria-label="Закрыть фильтры"]')!.click();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(router.parseUrl(router.url).queryParams['q']).toBe('крем');
+
+        opener.click();
+        TestBed.inject(ApplicationRef).tick();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        const reopened = document.querySelector<HTMLElement>('ngb-offcanvas-panel')!;
+        const draft = reopened.querySelector<HTMLInputElement>('input[name="title"]')!;
+        expect(draft.value).toBe('крем');
+        draft.value = 'сыворотка';
+        draft.dispatchEvent(new Event('input'));
+        TestBed.inject(ApplicationRef).tick();
+        reopened.querySelector<HTMLButtonElement>('.apply-filters')!.click();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(products).toHaveBeenCalledOnceWith(jasmine.objectContaining({ title: 'сыворотка', hasPromotion: true, page: 1 }));
+        expect(router.parseUrl(router.url).queryParams['q']).toBe('сыворотка');
+        expect(document.querySelector('ngb-offcanvas-panel')).toBeNull();
+
+        page.querySelector<HTMLButtonElement>('.empty-state button')!.click();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(router.parseUrl(router.url).queryParams).toEqual({ utm_source: 'chat' });
+        expect(products.calls.mostRecent().args[0].title).toBeUndefined();
+        expect(products.calls.mostRecent().args[0].hasPromotion).toBeUndefined();
+    });
+
+    it('keeps the unapplied desktop draft when the user sorts the applied results', async () => {
+        const harness = await RouterTestingHarness.create('/products?q=крем');
+        const page = harness.routeNativeElement!;
+        const input = page.querySelector<HTMLInputElement>('input[name="title"]')!;
+        input.value = 'сыворотка';
+        input.dispatchEvent(new Event('input'));
+        const sort = page.querySelector<HTMLSelectElement>('.sort-controls select')!;
+        sort.value = 'price-desc';
+        sort.dispatchEvent(new Event('change'));
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        await harness.fixture.whenStable();
+        expect(products.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ title: 'крем', sort: '-price' }));
+        expect(input.value).toBe('сыворотка');
+    });
+
+    it('keeps an invalid price in the draft and explains how to fix it', async () => {
+        const harness = await RouterTestingHarness.create('/products');
+        const page = harness.routeNativeElement!;
+        const input = page.querySelector<HTMLInputElement>('input[name="minPrice"]')!;
+        input.closest('details')!.open = true;
+        await harness.fixture.whenStable();
+        products.calls.reset();
+        input.value = '12.345';
+        input.dispatchEvent(new Event('input'));
+        input.closest('details')!.open = false;
+        harness.detectChanges();
+        page.querySelector<HTMLButtonElement>('.apply-filters')!.click();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(input.closest('details')!.open).toBeTrue();
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expect(input.value).toBe('12.345');
+        expect(page.querySelector('.filter-error')?.textContent).toContain('двух знаков');
+        expect(products).not.toHaveBeenCalled();
+        expect(TestBed.inject(Router).url).toBe('/products');
+    });
+
+    it('ignores malformed URL filters and enables the bundles tab for a shared link', async () => {
         const harness = await RouterTestingHarness.create('/products');
         const all = harness.routeNativeElement!;
         expect(all.querySelector('a[href="/products"]')?.getAttribute('aria-current')).toBe('page');
         expect(products.calls.mostRecent().args[0].hasBundle).toBeUndefined();
-        const bundlesLink = all.querySelector('a[href="/bundles"]');
-        expect(bundlesLink?.textContent?.trim()).toBe('Наборы');
-        if (!bundlesLink) return;
+        expect(all.querySelector('a[href="/bundles"]')?.textContent?.trim()).toBe('Наборы');
 
-        await harness.navigateByUrl('/bundles');
+        await harness.navigateByUrl('/bundles?q=маска&brand=invalid&minPrice=1e40&minVolume=1.5x&maxVolume=50&sort=createdAt');
         const bundles = harness.routeNativeElement!;
         expect(bundles.querySelector('h1')?.textContent?.trim()).toBe('Наборы');
-        expect(bundles.querySelector('a[href="/bundles"]')?.getAttribute('aria-current')).toBe('page');
-        expect(products.calls.mostRecent().args[0].hasBundle).toBeTrue();
+        expect(products.calls.mostRecent().args[0]).toEqual(
+            jasmine.objectContaining({ title: 'маска', hasBundle: true, maxVolume: 50, sort: '-created_at' }),
+        );
+        expect(products.calls.mostRecent().args[0].brandId).toBeUndefined();
+        expect(products.calls.mostRecent().args[0].minPrice).toBeUndefined();
+        expect(products.calls.mostRecent().args[0].minVolume).toBeUndefined();
 
-        const search: HTMLInputElement = bundles.querySelector('#searchName')!;
-        search.value = 'ежедневный уход';
-        search.dispatchEvent(new Event('input'));
-        harness.detectChanges();
-        expect(products.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ title: search.value, hasBundle: true }));
         bundles.querySelector<HTMLButtonElement>('.empty-state button')!.click();
+        await harness.fixture.whenStable();
         harness.detectChanges();
         const query = products.calls.mostRecent().args[0];
         expect(query.hasBundle).toBeTrue();
         expect(query.title).toBeUndefined();
+        expect(TestBed.inject(Router).url).toBe('/bundles?sort=createdAt');
     });
     for (const input of ['brandId', 'categoryId'] as const) {
         it(`reloads the current collection and resets pagination when ${input} changes`, fakeAsync(() => {
+            const fixture = createFixture();
             fixture.componentRef.setInput(input, 'first');
             fixture.detectChanges();
             tick();
@@ -164,10 +278,10 @@ describe('Rendered catalog filters and quick view', () => {
             expect(products).toHaveBeenCalledTimes(1);
             expect(products.calls.mostRecent()?.args[0][input]).toEqual(['second']);
             expect(products.calls.mostRecent()?.args[0].page).toBe(1);
-            expect(fixture.componentInstance.filterOptions[input]).toEqual(['second']);
         }));
     }
     it('opens quick view from the product link with the customer selected variant id', () => {
+        const fixture = createFixture();
         const modal = { componentInstance: {} as Record<string, unknown> };
         spyOn(TestBed.inject(NgbModal), 'open').and.returnValue(modal as never);
         (Object.getOwnPropertyDescriptor(window, 'innerWidth')?.get as jasmine.Spy).and.returnValue(1200);
@@ -188,6 +302,7 @@ describe('Rendered catalog filters and quick view', () => {
         expect(modal.componentInstance['selectedVariantId']).toBe('large');
     });
     it('displays the selected variant’s quoted price and ignores old promotions when Go reports no saving', () => {
+        const fixture = createFixture();
         const product = {
             id: 'care',
             title: 'Care',
@@ -219,6 +334,7 @@ describe('Rendered catalog filters and quick view', () => {
     });
 
     it('shows bundle savings for the selected variant only after its price is revealed', () => {
+        const fixture = createFixture();
         const product = {
             id: 'bundle',
             title: 'Набор',
@@ -243,6 +359,7 @@ describe('Rendered catalog filters and quick view', () => {
     });
 
     it('reveals a managed bundle price and savings without a choice of volumes', () => {
+        const fixture = createFixture();
         const dates = { createdAt: new Date('2026-01-01'), updatedAt: new Date('2026-01-01') };
         const product = {
             id: 'bundle',

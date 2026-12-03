@@ -1,166 +1,64 @@
-import { Component, EventEmitter, Input, OnChanges, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { BrandModel } from '../../models/brand.model';
-import { CategoryModel } from '../../models/category.model';
-import { ProductScopeModel } from '../../models/product.model';
 import { FilterProductSchema } from '../../schemas/product.schema';
-import { BrandService } from '../../services/brand.service';
-import { CategoryService } from '../../services/category.service';
-import { ProductScopeService } from '../../services/product_scope.service';
+import { CatalogChoiceField, CatalogChoices, catalogChoiceGroups, catalogRanges, readCatalogBound } from './catalog-filters';
 
 @Component({
     selector: 'app-product-filter',
     imports: [FormsModule],
     templateUrl: './product-filter.component.html',
-    styleUrls: ['./product-filter.component.scss'],
+    styleUrl: './product-filter.component.scss',
 })
-export class ProductFilterComponent implements OnInit, OnChanges {
-    @Output() filterChange = new EventEmitter<FilterProductSchema>();
+export class ProductFilterComponent implements OnChanges {
     @Input() initialFilters: FilterProductSchema = {};
+    @Input() choices: CatalogChoices = {};
+    @Output() filterChange = new EventEmitter<FilterProductSchema>();
 
-    filterData: FilterProductSchema = {
-        title: '',
-        brandId: [],
-        categoryId: [],
-        productScopeId: [],
-        countryId: [],
-        minPrice: undefined,
-        maxPrice: undefined,
-        minVolume: undefined,
-        maxVolume: undefined,
-    };
+    protected readonly groups = catalogChoiceGroups;
+    protected readonly ranges = catalogRanges;
+    protected filterData: FilterProductSchema = {};
+    protected brandSearch = '';
 
-    brands: BrandModel[] = [];
-    categories: CategoryModel[] = [];
-    productScopes: ProductScopeModel[] = [];
-
-    constructor(
-        private brandService: BrandService,
-        private categoryService: CategoryService,
-        private productScopeService: ProductScopeService,
-    ) {}
-
-    ngOnInit(): void {
-        this.loadFilterOptions();
+    ngOnChanges(changes: SimpleChanges): void {
+        if (changes['initialFilters']) this.filterData = { ...this.initialFilters };
     }
 
-    ngOnChanges(): void {
-        this.filterData = {
-            title: '',
-            brandId: [],
-            categoryId: [],
-            productScopeId: [],
-            countryId: [],
-            minPrice: undefined,
-            maxPrice: undefined,
-            minVolume: undefined,
-            maxVolume: undefined,
-            ...this.initialFilters,
-        };
+    protected options(field: CatalogChoiceField) {
+        const options = this.choices[field] ?? [];
+        const search = field === 'brandId' ? this.brandSearch.trim().toLowerCase() : '';
+        return search ? options.filter(option => option.title.toLowerCase().includes(search)) : options;
     }
 
-    loadFilterOptions(): void {
-        this.brandService.getAll().subscribe(data => {
-            this.brands = data.data;
-        });
-
-        this.categoryService.getAll().subscribe(data => {
-            this.categories = data.data;
-        });
-
-        this.productScopeService.getAll().subscribe(data => {
-            this.productScopes = data.data;
-        });
+    protected toggleChoice(field: CatalogChoiceField, id: string): void {
+        const selected = this.filterData[field] ?? [];
+        this.filterData[field] = selected.includes(id) ? selected.filter(value => value !== id) : [...selected, id];
     }
 
-    get activeFiltersCount(): number {
-        let count = 0;
-        if (this.filterData.title) count++;
-        if (this.filterData.brandId && this.filterData.brandId.length > 0) count += this.filterData.brandId.length;
-        if (this.filterData.categoryId && this.filterData.categoryId.length > 0) count += this.filterData.categoryId.length;
-        if (this.filterData.productScopeId && this.filterData.productScopeId.length > 0) count += this.filterData.productScopeId.length;
-        if (this.filterData.minPrice !== undefined) count++;
-        if (this.filterData.maxPrice !== undefined) count++;
-        if (this.filterData.minVolume !== undefined) count++;
-        if (this.filterData.maxVolume !== undefined) count++;
-        return count;
+    protected rangeError(range: (typeof catalogRanges)[number]): string {
+        const lower = this.filterData[range.min];
+        const upper = this.filterData[range.max];
+        if ([lower, upper].some(value => value != null && readCatalogBound(String(value), range.step) === undefined)) {
+            return range.step === 'any' ? 'Укажите объём от 0 мл.' : 'Укажите цену от 0 BYN, до двух знаков после запятой.';
+        }
+        return lower != null && upper != null && lower > upper ? 'Значение «от» должно быть меньше или равно «до».' : '';
     }
 
-    applyFilter(): void {
-        const cleanedFilter = this.cleanFilterObject(this.filterData);
-        this.filterChange.emit(cleanedFilter);
-    }
-
-    resetFilter(): void {
-        this.filterData = {
-            title: '',
-            brandId: [],
-            categoryId: [],
-            countryId: [],
-            productScopeId: [],
-            minPrice: undefined,
-            maxPrice: undefined,
-            minVolume: undefined,
-            maxVolume: undefined,
-        };
-        this.filterChange.emit({});
-    }
-
-    private cleanFilterObject(filter: FilterProductSchema): FilterProductSchema {
-        const result: FilterProductSchema = {};
-
-        Object.entries(filter).forEach(([key, value]) => {
-            if (value !== '' && value !== undefined && value !== null) {
-                if (Array.isArray(value)) {
-                    if (value.length > 0) {
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        result[key as keyof FilterProductSchema] = value as any;
-                    }
-                } else {
-                    result[key as keyof FilterProductSchema] = value;
-                }
+    protected applyFilters(form: HTMLFormElement): void {
+        const invalidRange = this.ranges.find(range => this.rangeError(range));
+        if (invalidRange) {
+            const field = form.elements.namedItem(invalidRange.min);
+            if (field instanceof HTMLElement) {
+                const details = field.closest('details');
+                if (details) details.open = true;
+                field.focus();
             }
-        });
-
-        return result;
-    }
-
-    toggleBrand(brandId: string): void {
-        const index = this.filterData.brandId?.indexOf(brandId) ?? -1;
-        if (index === -1) {
-            this.filterData.brandId = [...(this.filterData.brandId || []), brandId];
-        } else {
-            this.filterData.brandId = (this.filterData.brandId || []).filter(id => id !== brandId);
+            return;
         }
+        this.filterChange.emit(this.filterData);
     }
 
-    toggleCategory(categoryId: string): void {
-        const index = this.filterData.categoryId?.indexOf(categoryId) ?? -1;
-        if (index === -1) {
-            this.filterData.categoryId = [...(this.filterData.categoryId || []), categoryId];
-        } else {
-            this.filterData.categoryId = (this.filterData.categoryId || []).filter(id => id !== categoryId);
-        }
-    }
-
-    toggleProductScope(productScopeId: string): void {
-        const index = this.filterData.productScopeId?.indexOf(productScopeId) ?? -1;
-        if (index === -1) {
-            this.filterData.productScopeId = [...(this.filterData.productScopeId || []), productScopeId];
-        } else {
-            this.filterData.productScopeId = (this.filterData.productScopeId || []).filter(id => id !== productScopeId);
-        }
-    }
-
-    isBrandSelected(brandId: string): boolean {
-        return this.filterData.brandId?.includes(brandId) || false;
-    }
-
-    isCategorySelected(categoryId: string): boolean {
-        return this.filterData.categoryId?.includes(categoryId) || false;
-    }
-
-    isProductScopeSelected(productScopeId: string): boolean {
-        return this.filterData.productScopeId?.includes(productScopeId) || false;
+    protected resetDraft(): void {
+        this.filterData = {};
+        this.brandSearch = '';
     }
 }

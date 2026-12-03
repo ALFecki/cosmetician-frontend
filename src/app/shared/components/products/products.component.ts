@@ -14,13 +14,16 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/router';
 import { NgbModal, NgbOffcanvas, NgbOffcanvasRef } from '@ng-bootstrap/ng-bootstrap';
-import { Observable, of } from 'rxjs';
+import { catchError, map, Observable, of, Subscription } from 'rxjs';
 import { IconsModule } from '../../base/icons/icons.module';
 import { ProductModel } from '../../models/product.model';
 import { FilterProductSchema } from '../../schemas/product.schema';
 import { AuthService } from '../../services/auth.service';
+import { BrandService } from '../../services/brand.service';
+import { CategoryService } from '../../services/category.service';
+import { ProductScopeService } from '../../services/product_scope.service';
 import { CartService } from '../../services/cart.service';
 import { LoginModalService } from '../../services/login-modal.service';
 import { ProductService } from '../../services/product.service';
@@ -28,6 +31,16 @@ import { getBundleComparison } from '../../utils/bundle.utils';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
 import { getVariantPriceInfo, PriceInfo } from '../../utils/promotion.utils';
 import { PaginationComponent } from '../pagination/pagination.component';
+import {
+    CatalogChoiceField,
+    CatalogChoices,
+    catalogChoiceGroups,
+    catalogFilterQuery,
+    catalogFiltersFromUrl,
+    catalogRanges,
+    CatalogSort,
+    catalogSorts,
+} from '../product-filter/catalog-filters';
 import { ProductFilterComponent } from '../product-filter/product-filter.component';
 import { ProductModalComponent } from '../product-modal/product-modal.component';
 
@@ -51,12 +64,17 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
     currentPage = 1;
     totalItems$: Observable<number> = of(0);
     filterOptions: FilterProductSchema = {};
-    sortBy: 'title' | 'price-asc' | 'price-desc' | 'createdAt' = 'title';
+    sortBy: CatalogSort = 'title';
+    protected choices: CatalogChoices = {};
     showFilters = false;
     @ViewChild('mobileFilters') private mobileFilters!: TemplateRef<unknown>;
     private readonly destroyRef = inject(DestroyRef);
     private filterPanel?: NgbOffcanvasRef;
     private initialized = false;
+    private productsRequest?: Subscription;
+    private readonly brands = inject(BrandService);
+    private readonly categories = inject(CategoryService);
+    private readonly scopes = inject(ProductScopeService);
     private selectedVariants: Record<string, string> = {};
     private revealedPrices = new Set<string>();
     private priceTimeouts = new Map<string, NodeJS.Timeout>();
@@ -74,30 +92,45 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
 
     ngOnInit(): void {
         this.initialized = true;
-        if (this.categoryId) {
-            this.filterOptions.categoryId = [this.categoryId];
+        if (this.isCurated) {
+            this.loadProducts();
+            return;
         }
-        if (this.brandId) {
-            this.filterOptions.brandId = [this.brandId];
-        }
-
-        // Check for promo query parameter
-        this.route.queryParams.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
-            if (params['promo'] === 'true') {
-                this.filterOptions.hasPromotion = true;
-            }
-        });
-
-        this.loadProducts();
+        if (!this.brandId) this.loadChoices('brandId', this.brands.getAll());
+        if (!this.categoryId) this.loadChoices('categoryId', this.categories.getAll());
+        this.loadChoices('productScopeId', this.scopes.getAll());
+        this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => this.applyUrl(params));
     }
 
     ngOnChanges(changes: SimpleChanges): void {
-        if (!changes['brandId'] && !changes['categoryId'] && !changes['curatedProducts'] && !changes['bundlesOnly']) return;
-        this.filterOptions = {};
-        if (this.categoryId) this.filterOptions.categoryId = [this.categoryId];
-        if (this.brandId) this.filterOptions.brandId = [this.brandId];
+        if (!this.initialized || (!changes['brandId'] && !changes['categoryId'] && !changes['curatedProducts'] && !changes['bundlesOnly']))
+            return;
+        if (this.isCurated) {
+            this.loadProducts();
+        } else {
+            this.applyUrl(this.route.snapshot.queryParamMap);
+        }
+    }
+
+    private applyUrl(params: ParamMap): void {
+        const filters = catalogFiltersFromUrl(params);
+        if (this.brandId) delete filters.brandId;
+        if (this.categoryId) delete filters.categoryId;
+        if (JSON.stringify(filters) !== JSON.stringify(this.filterOptions)) this.filterOptions = filters;
+        const sort = params.get('sort');
+        this.sortBy = sort && Object.hasOwn(catalogSorts, sort) ? (sort as CatalogSort) : 'title';
         this.currentPage = 1;
-        if (this.initialized) this.loadProducts();
+        this.loadProducts();
+    }
+
+    private loadChoices(field: CatalogChoiceField, request: Observable<{ data: { id: string; title: string }[] }>): void {
+        request
+            .pipe(
+                map(response => [...response.data].sort((a, b) => a.title.localeCompare(b.title, 'ru'))),
+                catchError(() => of([])),
+                takeUntilDestroyed(this.destroyRef),
+            )
+            .subscribe(choices => (this.choices = { ...this.choices, [field]: choices }));
     }
 
     isPriceRevealed(productId: string): boolean {
@@ -132,6 +165,7 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
 
     ngOnDestroy(): void {
         this.filterPanel?.dismiss();
+        this.productsRequest?.unsubscribe();
         this.priceTimeouts.forEach(timeout => {
             clearTimeout(timeout);
         });
@@ -149,42 +183,25 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     resetFilters(): void {
-        this.filterOptions = {};
-        this.currentPage = 1;
-        this.loadProducts();
+        this.onFilterChange({});
         this.scrollToTop();
     }
 
     loadProducts(): void {
+        this.productsRequest?.unsubscribe();
         if (this.curatedProducts !== undefined) {
             this.setProducts(this.curatedProducts);
             return;
         }
-
-        // Prepare sort parameter for server
-        let sortParam: string | undefined;
-        switch (this.sortBy) {
-            case 'title':
-                sortParam = 'title';
-                break;
-            case 'price-asc':
-                sortParam = 'price';
-                break;
-            case 'price-desc':
-                sortParam = '-price';
-                break;
-            case 'createdAt':
-                sortParam = '-createdAt';
-                break;
-        }
-
-        this.productService
+        this.productsRequest = this.productService
             .getAll({
                 ...this.filterOptions,
+                brandId: this.brandId ? [this.brandId] : this.filterOptions.brandId,
+                categoryId: this.categoryId ? [this.categoryId] : this.filterOptions.categoryId,
                 hasBundle: this.bundlesOnly || undefined,
                 page: this.currentPage,
                 limit: this.itemsPerPage,
-                sort: sortParam,
+                sort: catalogSorts[this.sortBy],
             })
             .subscribe(data => {
                 this.setProducts(data.data);
@@ -233,29 +250,43 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
         if (window.innerWidth > 700) this.filterPanel?.close();
     }
 
-    get activeFiltersCount(): number {
-        let count = 0;
-        if (this.filterOptions.title) count++;
-        if (this.filterOptions.brandId && this.filterOptions.brandId.length > 0) count += this.filterOptions.brandId.length;
-        if (this.filterOptions.categoryId && this.filterOptions.categoryId.length > 0) count += this.filterOptions.categoryId.length;
-        if (this.filterOptions.productScopeId && this.filterOptions.productScopeId.length > 0)
-            count += this.filterOptions.productScopeId.length;
-        if (this.filterOptions.minPrice !== undefined) count++;
-        if (this.filterOptions.maxPrice !== undefined) count++;
-        if (this.filterOptions.minVolume !== undefined) count++;
-        if (this.filterOptions.maxVolume !== undefined) count++;
-        return count;
+    protected get activeFilters(): { label: string; remove: FilterProductSchema }[] {
+        const chips: { label: string; remove: FilterProductSchema }[] = [];
+        const filters = this.filterOptions;
+        if (filters.title) chips.push({ label: filters.title, remove: { title: undefined } });
+        for (const { field, label } of catalogChoiceGroups) {
+            const ids = filters[field] ?? [];
+            for (const id of ids) {
+                const option = this.choices[field]?.find(choice => choice.id === id);
+                chips.push({ label: option?.title ?? label, remove: { [field]: ids.filter(value => value !== id) } });
+            }
+        }
+        for (const { min, max, unit } of catalogRanges) {
+            const lower = filters[min];
+            const upper = filters[max];
+            if (lower === undefined && upper === undefined) continue;
+            const bounds = lower === undefined ? `до ${upper}` : upper === undefined ? `от ${lower}` : `${lower}–${upper}`;
+            chips.push({ label: `${bounds} ${unit}`, remove: { [min]: undefined, [max]: undefined } });
+        }
+        if (filters.hasPromotion) chips.push({ label: 'По акции', remove: { hasPromotion: undefined } });
+        return chips;
     }
 
-    onSortChange(sortValue: string): void {
-        this.sortBy = sortValue as 'title' | 'price-asc' | 'price-desc' | 'createdAt';
-        this.loadProducts();
+    protected removeFilter(filter: FilterProductSchema): void {
+        this.onFilterChange({ ...this.filterOptions, ...filter });
     }
 
-    onFilterChange(filterData: FilterProductSchema): void {
-        this.filterOptions = { ...filterData };
-        this.currentPage = 1;
-        this.loadProducts();
+    onSortChange(sort: CatalogSort): void {
+        this.updateQuery({ sort: sort === 'title' ? null : sort });
+    }
+
+    onFilterChange(filters: FilterProductSchema): void {
+        this.updateQuery(catalogFilterQuery(filters));
+        this.filterPanel?.close();
+    }
+
+    private updateQuery(queryParams: Params): void {
+        void this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge' });
     }
 
     onPageChange(page: number): void {
