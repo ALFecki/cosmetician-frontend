@@ -72,10 +72,15 @@ describe('Admin order details', () => {
     let fixture: ComponentFixture<AdminOrderDetailsComponent>;
 
     beforeEach(() => {
-        orderService = jasmine.createSpyObj<OrderService>('OrderService', ['getById', 'getAllMinimal', 'updateStatus']);
+        orderService = jasmine.createSpyObj<OrderService>('OrderService', ['getById', 'getAdminPage', 'updateStatus']);
         personService = jasmine.createSpyObj<PersonService>('PersonService', ['getById']);
         orderService.getById.and.callFake(id => of({ status: 'success', data: { ...order, id } }));
-        orderService.getAllMinimal.and.returnValue(of([{ ...order }]));
+        orderService.getAdminPage.and.returnValue(
+            of({
+                data: [{ ...order, firstName: 'Мария', secondName: 'Примерова', phone: '+375292222222', email: null }],
+                total: 1,
+            }),
+        );
         personService.getById.and.returnValue(of({ status: 'success', data: person }));
         params = new BehaviorSubject(convertToParamMap({ id: order.id }));
         TestBed.configureTestingModule({
@@ -238,7 +243,18 @@ describe('Admin order details', () => {
         expect(dialog.querySelector('app-admin-order-details')).not.toBeNull();
         expect(dialog.textContent).toContain('Мария Примерова');
         expect(dialog.textContent).toContain('Отделение № 42');
-        orderService.updateStatus.and.returnValue(of({ ...order, status: 'InDelivery' }));
+        orderService.updateStatus.and.callFake(() => {
+            const updated = { ...order, status: 'InDelivery' };
+            orderService.getAdminPage.and.callFake(({ status }) =>
+                status === 'Checked'
+                    ? of({ data: [], total: 0 })
+                    : of({
+                          data: [{ ...updated, firstName: 'Мария', secondName: 'Примерова', phone: '+375292222222', email: null }],
+                          total: 1,
+                      }),
+            );
+            return of(updated);
+        });
         chooseStatus(dialog, 'InDelivery');
         await list.whenStable();
         const save = saveButton(dialog);
@@ -254,11 +270,11 @@ describe('Admin order details', () => {
         list.detectChanges();
         expect(row.textContent).toContain('В доставке');
 
-        list.componentInstance.setActiveTab('checked');
+        list.componentInstance.setStatus('Checked');
         list.detectChanges();
         expect(list.nativeElement.querySelector('tbody tr')).toBeNull();
-        list.componentInstance.setActiveTab('all');
-        list.componentInstance.sortBy('status');
+        list.componentInstance.setStatus('');
+        list.componentInstance.setSort('status');
         list.detectChanges();
         expect(list.nativeElement.querySelector('tbody tr').textContent).toContain('В доставке');
     });
@@ -281,7 +297,14 @@ describe('Admin order details', () => {
         await list.whenStable();
         expect(document.querySelector('ngb-modal-window')).toBeNull();
 
-        update.next({ ...order, status: 'Completed' });
+        const updated = { ...order, status: 'Completed' };
+        orderService.getAdminPage.and.returnValue(
+            of({
+                data: [{ ...updated, firstName: 'Мария', secondName: 'Примерова', phone: '+375292222222', email: null }],
+                total: 1,
+            }),
+        );
+        update.next(updated);
         update.complete();
         await list.whenStable();
         list.detectChanges();

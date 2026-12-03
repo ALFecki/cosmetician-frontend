@@ -1,177 +1,157 @@
-<div class="admin-orders-container">
-    <div class="orders-header mb-4">
-        <h2 class="orders-title">
-            <i-bs name="bag-check" class="me-2"></i-bs>
-            Управление заказами
-        </h2>
-        <p class="orders-subtitle">Просмотр и изменение статусов заказов</p>
+<header class="orders-heading">
+    <div>
+        <h1>Заказы</h1>
+        <p>История заказов и работа со статусами</p>
     </div>
+    <button class="refresh-button" type="button" [disabled]="loading" (click)="loadOrders()">
+        <i-bs name="arrow-repeat" aria-hidden="true"></i-bs> Обновить
+    </button>
+</header>
 
-    <div class="orders-tabs mb-4">
-        <ul class="nav nav-pills" role="tablist">
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" [class.active]="activeTab === 'all'" type="button" (click)="setActiveTab('all')">
-                    <i-bs name="list-ul" class="me-2"></i-bs>
-                    Все заказы
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" [class.active]="activeTab === 'checked'" type="button" (click)="setActiveTab('checked')">
-                    <i-bs name="check-circle" class="me-2"></i-bs>
-                    Подтвержденные
-                </button>
-            </li>
-        </ul>
+<section class="orders-surface" aria-label="Список заказов" [attr.aria-busy]="loading">
+    <div class="order-tools">
+        <label class="search-field">
+            <span>Поиск заказа</span>
+            <span class="search-input">
+                <i-bs name="search" aria-hidden="true"></i-bs>
+                <input
+                    type="search"
+                    class="form-control"
+                    [formControl]="search"
+                    maxlength="120"
+                    placeholder="Номер, имя, телефон или email"
+                />
+            </span>
+        </label>
+        <label>
+            <span>Статус</span>
+            <select class="form-select" [ngModel]="status" (ngModelChange)="setStatus($event)">
+                <option value="">Все статусы</option>
+                @for (option of statusOptions; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                }
+            </select>
+        </label>
+        <label>
+            <span>Сортировка</span>
+            <select class="form-select" [ngModel]="sort" (ngModelChange)="setSort($event)">
+                <option value="newest">Сначала новые</option>
+                <option value="oldest">Сначала старые</option>
+                <option value="updated">Недавно обновлённые</option>
+                <option value="number">По номеру заказа</option>
+                <option value="customer">По покупателю</option>
+                <option value="status">По статусу</option>
+                <option value="amount_high">По убыванию суммы</option>
+                <option value="amount_low">По возрастанию суммы</option>
+            </select>
+        </label>
     </div>
-
-    @if (loading) {
-        <div class="text-center p-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Загрузка...</span>
-            </div>
-            <p class="mt-3 text-muted">Загрузка заказов...</p>
+    @if (error) {
+        <div class="orders-empty" role="alert">
+            <strong>Не удалось загрузить заказы</strong>
+            <button type="button" class="refresh-button" (click)="loadOrders()">Повторить</button>
         </div>
-    }
-
-    @if (error && !loading) {
-        <div class="alert alert-danger" role="alert">
-            <i-bs name="exclamation-triangle" class="me-2"></i-bs>
-            {{ error }}
+    } @else if (orders.length) {
+        <div class="orders-count" role="status">{{ loading ? 'Загружаем заказы…' : 'Найдено заказов: ' + total }}</div>
+        <div class="orders-table">
+            <table aria-label="Заказы" role="table">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th scope="col" role="columnheader">Заказ и дата</th>
+                        <th scope="col" role="columnheader">Покупатель</th>
+                        <th scope="col" role="columnheader">Статус</th>
+                        <th scope="col" role="columnheader" class="amount">Сумма</th>
+                        <th scope="col" role="columnheader" class="row-actions">Действия</th>
+                    </tr>
+                </thead>
+                <tbody role="rowgroup">
+                    @for (order of orders; track order.id) {
+                        @let number = order.orderId || order.id;
+                        @let customer = ((order.firstName || '') + ' ' + (order.secondName || '')).trim();
+                        <tr role="row">
+                            <th scope="row" role="rowheader">
+                                <a class="order-number" [routerLink]="['/admin/order', order.id]" [title]="number">#{{ number }}</a>
+                                <time [attr.datetime]="order.createdAt">{{ order.createdAt | date: 'dd.MM.yyyy, HH:mm' : 'GMT+3' }}</time>
+                            </th>
+                            <td class="customer-cell" role="cell">
+                                <strong>{{ customer || 'Без имени' }}</strong>
+                                <span class="contact">{{ order.phone || order.email || 'Контакты не указаны' }}</span>
+                                @if (order.phone && order.email) {
+                                    <span class="contact">{{ order.email }}</span>
+                                }
+                            </td>
+                            <td class="status-cell" role="cell">
+                                <span class="order-status" [attr.data-status]="order.status">{{ statusLabel(order.status) }}</span>
+                                @if (order.paymentStatus) {
+                                    <span class="payment-status">{{ paymentStatusLabel(order.paymentStatus) }}</span>
+                                }
+                            </td>
+                            <td class="amount" role="cell">
+                                <strong>{{ order.totalPrice | number: '1.2-2' }} <small>BYN</small></strong>
+                            </td>
+                            <td class="row-actions" role="cell">
+                                <button
+                                    class="quick-view"
+                                    type="button"
+                                    title="Подробности"
+                                    [attr.aria-label]="'Быстрый просмотр заказа ' + number"
+                                    (click)="openDetails(order.id, orderDetailsModal)"
+                                >
+                                    <i-bs name="eye" aria-hidden="true"></i-bs><span>Просмотр</span>
+                                </button>
+                                <div ngbDropdown container="body" placement="bottom-end">
+                                    <button
+                                        type="button"
+                                        class="order-menu-toggle"
+                                        ngbDropdownToggle
+                                        [attr.aria-label]="'Другие действия с заказом ' + number"
+                                    >
+                                        Ещё
+                                    </button>
+                                    <div ngbDropdownMenu class="order-list-menu">
+                                        <a ngbDropdownItem [routerLink]="['/admin/order', order.id]">Открыть страницу</a>
+                                        <button ngbDropdownItem type="button" (click)="copyOrderLink(order)">Скопировать ссылку</button>
+                                        <div class="dropdown-divider"></div>
+                                        <span class="dropdown-header">Изменить статус</span>
+                                        @for (option of statusOptions; track option.value) {
+                                            <button
+                                                ngbDropdownItem
+                                                type="button"
+                                                [disabled]="updating || order.status === option.value"
+                                                (click)="updateOrderStatus(order, option.value)"
+                                            >
+                                                {{ option.label }}
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         </div>
-    }
-
-    @if (!loading && !error && (filteredOrders$ | async); as orders) {
-        <div class="orders-content">
-            @if (orders.length === 0) {
-                <div class="text-center p-5">
-                    <i-bs name="inbox" class="display-1 text-muted"></i-bs>
-                    <h4 class="mt-3 text-muted">
-                        {{ activeTab === 'all' ? 'Заказов пока нет' : 'Подтвержденных заказов пока нет' }}
-                    </h4>
-                    <p class="text-muted">
-                        {{
-                            activeTab === 'all'
-                                ? 'Как только появятся новые заказы, они будут отображены здесь.'
-                                : 'Как только появятся подтвержденные заказы, они будут отображены здесь.'
-                        }}
-                    </p>
-                </div>
-            }
-            @if (orders.length > 0) {
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead class="table-light">
-                            <tr>
-                                <th class="sortable-header" (click)="sortBy('id')">
-                                    № Заказа
-                                    <i-bs [name]="getSortIcon('id')" class="sort-icon ms-1"></i-bs>
-                                </th>
-                                <th class="sortable-header" (click)="sortBy('updatedAt')">
-                                    Дата
-                                    <i-bs [name]="getSortIcon('updatedAt')" class="sort-icon ms-1"></i-bs>
-                                </th>
-                                <th class="sortable-header" (click)="sortBy('user')">
-                                    Клиент
-                                    <i-bs [name]="getSortIcon('user')" class="sort-icon ms-1"></i-bs>
-                                </th>
-                                <!-- <th>Товаров</th> -->
-                                <th class="sortable-header" (click)="sortBy('totalPrice')">
-                                    Сумма
-                                    <i-bs [name]="getSortIcon('totalPrice')" class="sort-icon ms-1"></i-bs>
-                                </th>
-                                <th class="sortable-header" (click)="sortBy('status')">
-                                    Статус
-                                    <i-bs [name]="getSortIcon('status')" class="sort-icon ms-1"></i-bs>
-                                </th>
-                                <th>Действия</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @for (order of orders; track order) {
-                                <tr>
-                                    <td class="fw-bold">#{{ order.orderId ?? order.id }}</td>
-                                    <td>{{ order.createdAt | date: 'dd.MM.yyyy HH:mm' : 'GMT+3' }}</td>
-                                    <td>
-                                        <div class="customer-info">
-                                            <div class="fw-medium">{{ order.user?.firstName }} {{ order.user?.secondName }}</div>
-                                            <small class="text-muted">{{ order.user?.email }}</small>
-                                        </div>
-                                    </td>
-                                    <!-- <td>
-                                        <span class="badge bg-light text-dark">{{ getOrderItemsCount(order) }} шт.</span>
-                                    </td> -->
-                                    <td class="fw-bold">{{ order.totalPrice | number: '1.2-2' }} р.</td>
-                                    <td>
-                                        <span class="badge {{ getOrderStatusClass(order.status) }}">
-                                            {{ getOrderStatusText(order.status) }}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <div class="action-buttons">
-                                            <button
-                                                class="btn btn-sm btn-outline-primary me-2"
-                                                (click)="openOrderDetails(order, orderDetailsModal)"
-                                                title="Подробности"
-                                            >
-                                                <i-bs name="eye"></i-bs>
-                                            </button>
-                                            <button
-                                                class="btn btn-sm btn-outline-info me-2"
-                                                (click)="viewOrderDetails(order)"
-                                                title="Открыть страницу заказа"
-                                            >
-                                                <i-bs name="box-arrow-up-right"></i-bs>
-                                            </button>
-                                            <button
-                                                class="btn btn-sm btn-outline-secondary me-2"
-                                                (click)="copyOrderLink(order)"
-                                                title="Копировать ссылку"
-                                            >
-                                                <i-bs name="link-45deg"></i-bs>
-                                            </button>
-                                            <div class="dropdown">
-                                                <button
-                                                    class="btn btn-sm btn-outline-secondary dropdown-toggle"
-                                                    type="button"
-                                                    data-bs-toggle="dropdown"
-                                                    [disabled]="updatingStatus"
-                                                    title="Изменить статус"
-                                                >
-                                                    <i-bs name="gear"></i-bs>
-                                                </button>
-                                                <ul class="dropdown-menu">
-                                                    @for (status of statusOptions; track status) {
-                                                        <li>
-                                                            <button
-                                                                class="dropdown-item"
-                                                                [class.active]="order.status === status.value"
-                                                                (click)="updateOrderStatus(order, status.value)"
-                                                                [disabled]="order.status === status.value || updatingStatus"
-                                                            >
-                                                                {{ status.label }}
-                                                            </button>
-                                                        </li>
-                                                    }
-                                                </ul>
-                                            </div>
-                                        </div>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+        <app-admin-pagination [page]="page" [pageSize]="pageSize" [total]="total" (pageChange)="goToPage($event)"></app-admin-pagination>
+    } @else if (loading) {
+        <p class="orders-empty" role="status">Загружаем заказы…</p>
+    } @else {
+        <div class="orders-empty">
+            <i-bs name="bag-check" aria-hidden="true"></i-bs>
+            @if (status || search.value.trim()) {
+                <strong>Заказы не найдены</strong>
+                <button type="button" class="refresh-button" (click)="clearFilters()">Сбросить фильтры</button>
+            } @else {
+                <strong>Заказов пока нет</strong>
             }
         </div>
     }
-</div>
+</section>
 
 <ng-template #orderDetailsModal let-modal>
-    @if (selectedOrder; as order) {
+    @if (selectedOrderId; as id) {
         <div class="modal-body">
             <app-admin-order-details
-                [orderId]="order.id"
-                [customer]="order.user"
+                [orderId]="id"
                 [onStatusSaved]="onOrderDetailsSaved"
                 (closeDetails)="modal.close()"
             ></app-admin-order-details>

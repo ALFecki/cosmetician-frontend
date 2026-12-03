@@ -16,7 +16,7 @@ import { ToastService } from '../../services/toast.service';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
 import { BundleItemsComponent } from '../bundle-items/bundle-items.component';
 import { ProductModalComponent } from '../product-modal/product-modal.component';
-import { adminOrderStatuses, adminOrderStatusLabel } from './admin-order-status';
+import { adminOrderStatuses, adminOrderStatusLabel, adminOrderPaymentLabel } from './admin-order-status';
 
 const deliveryMethods: Record<string, string> = {
     standart: 'Стандартная доставка',
@@ -28,14 +28,6 @@ const paymentMethods: Record<string, string> = {
     card: 'Картой при получении',
     cash: 'Наличными',
     online: 'Онлайн картой',
-};
-
-const paymentStatuses: Record<string, string> = {
-    completed: 'Оплачено',
-    pending: 'Ожидает оплаты',
-    notpaid: 'Ожидает оплаты',
-    processing: 'Обработка оплаты',
-    failed: 'Ошибка оплаты',
 };
 
 @Component({
@@ -181,6 +173,6 @@ export class AdminOrderDetailsComponent implements OnInit {
     }
 
     getPaymentStatus(status: string): string {
-        return paymentStatuses[status?.toLowerCase()] ?? 'Не указан';
+        return adminOrderPaymentLabel(status);
     }
 }

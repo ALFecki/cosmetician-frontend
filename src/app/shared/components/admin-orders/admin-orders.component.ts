@@ -1,205 +1,121 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, TemplateRef } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
-import { catchError, forkJoin, map, Observable, of, shareReplay, take } from 'rxjs';
+import { Component, DestroyRef, inject, OnInit, TemplateRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { NgbDropdownModule, NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { catchError, debounceTime, of, Subject, switchMap } from 'rxjs';
 import { IconsModule } from '../../base/icons/icons.module';
-import { OrderMinimalModel } from '../../models/order.model';
-import { PersonModel } from '../../models/person.model';
+import { AdminOrderListItem, AdminOrderSort, OrderMinimalModel } from '../../models/order.model';
 import { OrderService } from '../../services/order.service';
-import { PersonService } from '../../services/person.service';
 import { ToastService } from '../../services/toast.service';
 import { AdminOrderDetailsComponent } from '../admin-order-details/admin-order-details.component';
-import { adminOrderStatuses, adminOrderStatusLabel } from '../admin-order-details/admin-order-status';
-
-interface OrderMinimalWithUser extends OrderMinimalModel {
-    user?: PersonModel;
-}
-
-type SortField = 'id' | 'updatedAt' | 'totalPrice' | 'status' | 'user';
-type SortDirection = 'asc' | 'desc';
+import { adminOrderStatuses, adminOrderStatusLabel, adminOrderPaymentLabel } from '../admin-order-details/admin-order-status';
+import { AdminPaginationComponent, adminPageSize } from '../admin-pagination/admin-pagination.component';
 
 @Component({
     selector: 'app-admin-orders',
     templateUrl: './admin-orders.component.html',
     styleUrl: './admin-orders.component.scss',
-    imports: [CommonModule, FormsModule, IconsModule, AdminOrderDetailsComponent],
+    imports: [
+        CommonModule,
+        FormsModule,
+        ReactiveFormsModule,
+        IconsModule,
+        AdminOrderDetailsComponent,
+        AdminPaginationComponent,
+        NgbDropdownModule,
+        RouterLink,
+    ],
 })
 export class AdminOrdersComponent implements OnInit {
-    orders$!: Observable<OrderMinimalWithUser[]>;
-    filteredOrders$!: Observable<OrderMinimalWithUser[]>;
-    loading = true;
-    error: string | null = null;
-    selectedOrder: OrderMinimalWithUser | null = null;
-    updatingStatus = false;
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly orderService = inject(OrderService);
+    private readonly toastService = inject(ToastService);
+    private readonly modalService = inject(NgbModal);
+    private readonly reload = new Subject<void>();
 
-    // Tab and filtering
-    activeTab: 'all' | 'checked' = 'all';
-
-    // Sorting
-    sortField: SortField = 'updatedAt';
-    sortDirection: SortDirection = 'desc';
-
+    readonly search = new FormControl('', { nonNullable: true });
+    readonly pageSize = adminPageSize;
     readonly statusOptions = adminOrderStatuses;
-    readonly getOrderStatusText = adminOrderStatusLabel;
+    readonly statusLabel = adminOrderStatusLabel;
+    readonly paymentStatusLabel = adminOrderPaymentLabel;
 
-    constructor(
-        private router: Router,
-        private orderService: OrderService,
-        private personService: PersonService,
-        private toastService: ToastService,
-        private modalService: NgbModal,
-    ) {}
+    orders: AdminOrderListItem[] = [];
+    total = 0;
+    page = 1;
+    status = '';
+    sort: AdminOrderSort = 'newest';
+    loading = true;
+    error = false;
+    updating = false;
+    selectedOrderId: string | null = null;
+
+    constructor() {
+        this.reload
+            .pipe(
+                switchMap(() => {
+                    this.loading = true;
+                    this.error = false;
+                    return this.orderService
+                        .getAdminPage({
+                            page: this.page,
+                            limit: this.pageSize,
+                            status: this.status,
+                            q: this.search.value.trim(),
+                            sort: this.sort,
+                        })
+                        .pipe(catchError(() => of(null)));
+                }),
+                takeUntilDestroyed(),
+            )
+            .subscribe(result => {
+                if (result) {
+                    const last = Math.max(1, Math.ceil(result.total / this.pageSize));
+                    if (this.page > last) {
+                        this.goToPage(last);
+                        return;
+                    }
+                    this.orders = result.data;
+                    this.total = result.total;
+                }
+                this.error = result === null;
+                this.loading = false;
+            });
+
+        this.search.valueChanges.pipe(debounceTime(250), takeUntilDestroyed()).subscribe(() => this.goToPage(1));
+    }
 
     ngOnInit(): void {
         this.loadOrders();
     }
 
     loadOrders(): void {
-        this.loading = true;
-        this.error = null;
-        this.orderService.getAllMinimal().subscribe({
-            next: orders => {
-                const filteredOrders = orders.filter(order => order.status !== 'NotChecked');
-
-                const personIds = Array.from(new Set(filteredOrders.map(order => order.personId).filter(id => id)));
-                const personMap: Record<string, PersonModel> = {};
-
-                const personRequests = personIds.map(id =>
-                    this.personService.getById(id).pipe(
-                        map(response => {
-                            personMap[id] = response.data;
-                        }),
-                        catchError(() => of(undefined)),
-                    ),
-                );
-
-                const profiles$ = personRequests.length ? forkJoin(personRequests) : of([]);
-                this.orders$ = profiles$.pipe(
-                    map(() => {
-                        return filteredOrders.map(order => ({
-                            ...order,
-                            user: personMap[order.personId],
-                        }));
-                    }),
-                    shareReplay({ bufferSize: 1, refCount: true }),
-                );
-
-                this.updateFilteredOrders();
-            },
-            error: error => {
-                this.error = 'Ошибка при загрузке заказов';
-                console.error('Error loading orders:', error);
-            },
-            complete: () => {
-                this.loading = false;
-            },
-        });
+        this.reload.next();
     }
 
-    setActiveTab(tab: 'all' | 'checked'): void {
-        this.activeTab = tab;
-        this.updateFilteredOrders();
+    goToPage(page: number): void {
+        this.page = page;
+        this.loadOrders();
     }
 
-    updateFilteredOrders(): void {
-        if (!this.orders$) return;
-
-        this.filteredOrders$ = this.orders$.pipe(
-            map(orders => {
-                let filtered = orders;
-
-                if (this.activeTab === 'checked') {
-                    filtered = orders.filter(order => order.status === 'Checked');
-                }
-
-                return this.sortOrders(filtered);
-            }),
-        );
+    setStatus(status: string): void {
+        this.status = status;
+        this.goToPage(1);
     }
 
-    sortBy(field: SortField): void {
-        if (this.sortField === field) {
-            this.sortDirection = this.sortDirection === 'asc' ? 'desc' : 'asc';
-        } else {
-            this.sortField = field;
-            this.sortDirection = 'asc';
-        }
-
-        this.updateFilteredOrders();
+    setSort(sort: AdminOrderSort): void {
+        this.sort = sort;
+        this.goToPage(1);
     }
 
-    private sortOrders(orders: OrderMinimalWithUser[]): OrderMinimalWithUser[] {
-        return [...orders].sort((a, b) => {
-            let aValue;
-            let bValue;
-
-            switch (this.sortField) {
-                case 'id':
-                    aValue = a.id;
-                    bValue = b.id;
-                    break;
-                case 'updatedAt':
-                    aValue = new Date(a.updatedAt);
-                    bValue = new Date(b.updatedAt);
-                    break;
-                case 'totalPrice':
-                    aValue = a.totalPrice;
-                    bValue = b.totalPrice;
-                    break;
-                case 'status':
-                    aValue = a.status;
-                    bValue = b.status;
-                    break;
-                case 'user':
-                    aValue = `${a.user?.firstName || ''} ${a.user?.secondName || ''}`.trim();
-                    bValue = `${b.user?.firstName || ''} ${b.user?.secondName || ''}`.trim();
-                    break;
-                default:
-                    aValue = a.updatedAt;
-                    bValue = b.updatedAt;
-            }
-
-            if (aValue < bValue) {
-                return this.sortDirection === 'asc' ? -1 : 1;
-            }
-            if (aValue > bValue) {
-                return this.sortDirection === 'asc' ? 1 : -1;
-            }
-            return 0;
-        });
+    clearFilters(): void {
+        this.search.setValue('', { emitEvent: false });
+        this.setStatus('');
     }
 
-    getSortIcon(field: SortField) {
-        if (this.sortField !== field) {
-            return 'arrow-down-up';
-        }
-        return this.sortDirection === 'asc' ? 'arrow-up' : 'arrow-down';
-    }
-
-    getOrderStatusClass(status: string): string {
-        switch (status?.toLowerCase()) {
-            case 'completed':
-                return 'bg-success';
-            case 'delivered':
-                return 'bg-info';
-            case 'shipped':
-                return 'bg-primary';
-            case 'processing':
-                return 'bg-warning';
-            case 'checked':
-                return 'bg-secondary';
-            case 'cancelled':
-                return 'bg-danger';
-            case 'new':
-            default:
-                return 'bg-light text-dark';
-        }
-    }
-
-    openOrderDetails(order: OrderMinimalWithUser, content: TemplateRef<unknown>): void {
-        this.selectedOrder = order;
+    openDetails(id: string, content: TemplateRef<unknown>): void {
+        this.selectedOrderId = id;
         this.modalService.open(content, {
             size: 'xl',
             centered: true,
@@ -210,44 +126,32 @@ export class AdminOrdersComponent implements OnInit {
     }
 
     readonly onOrderDetailsSaved = (updated: OrderMinimalModel): void => {
-        this.orders$.pipe(take(1)).subscribe(orders => {
-            const order = orders.find(entry => entry.id === updated.id);
-            if (order) {
-                order.status = updated.status;
-                order.updatedAt = updated.updatedAt;
-                this.updateFilteredOrders();
-            }
-        });
+        this.orders = this.orders.map(order => (order.id === updated.id ? { ...order, status: updated.status } : order));
+        this.loadOrders();
     };
 
-    viewOrderDetails(order: OrderMinimalWithUser): void {
-        this.router.navigate(['/admin/order', order.id]);
-    }
-
-    copyOrderLink(order: OrderMinimalWithUser): void {
-        const link = `${window.location.origin}/admin/order/${order.id}`;
-        navigator.clipboard
-            .writeText(link)
-            .then(() => {
-                this.toastService.show('Ссылка скопирована в буфер обмена', 'success');
-            })
-            .catch(() => {
-                this.toastService.show('Не удалось скопировать ссылку', 'error');
-            });
-    }
-
-    async updateOrderStatus(order: OrderMinimalModel, newStatus: string): Promise<void> {
-        if (this.updatingStatus || !order.id) return;
-
-        this.updatingStatus = true;
+    async copyOrderLink(order: AdminOrderListItem): Promise<void> {
         try {
-            const updated = await this.orderService.updateStatus(order.personId, order.id, newStatus).toPromise();
-            if (updated) this.onOrderDetailsSaved(updated);
-        } catch (error) {
-            this.toastService.show('Ошибка при обновлении статуса заказа', 'error');
-            console.error('Error updating order status:', error);
-        } finally {
-            this.updatingStatus = false;
+            await navigator.clipboard.writeText(new URL('/admin/order/' + order.id, window.location.origin).href);
+            this.toastService.show('Ссылка на заказ скопирована', 'success');
+        } catch {
+            this.toastService.show('Не удалось скопировать ссылку', 'error');
         }
+    }
+
+    updateOrderStatus(order: AdminOrderListItem, status: string): void {
+        if (this.updating) return;
+        this.updating = true;
+        this.orderService
+            .updateStatus(order.personId, order.id, status)
+            .pipe(
+                catchError(() => of(null)),
+                takeUntilDestroyed(this.destroyRef),
+            )
+            .subscribe(updated => {
+                this.updating = false;
+                if (updated) this.onOrderDetailsSaved(updated);
+                else this.toastService.show('Не удалось изменить статус заказа', 'error');
+            });
     }
 }

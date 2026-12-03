@@ -13,12 +13,13 @@
             <button type="button" class="btn btn-light btn-sm" (click)="load()">Повторить</button>
         </div>
     } @else {
+        @let visible = visiblePromotions;
         <section class="surface" aria-label="Список акций">
             <div class="table-tools">
-                <span class="subtle">Акций: {{ visiblePromotions.length }}</span>
+                <span class="subtle">Акций: {{ visible.length }}</span>
                 <label>
                     <span class="visually-hidden">Фильтр по статусу</span>
-                    <select class="form-select" [formControl]="statusFilter">
+                    <select class="form-select" [formControl]="statusFilter" (change)="listPage.page = 1">
                         <option value="all">Все статусы</option>
                         @for (status of statusKeys; track status) {
                             <option [value]="status">{{ statuses[status] }}</option>
@@ -39,7 +40,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @for (promotion of visiblePromotions; track promotion.id) {
+                        @for (promotion of listPage.items(visible); track promotion.id) {
                             @let state = status(promotion);
                             <tr>
                                 <td>
@@ -71,9 +72,15 @@
                     </tbody>
                 </table>
             </div>
-            @if (visiblePromotions.length === 0) {
+            @if (visible.length === 0) {
                 <p class="empty-message subtle">Акций с этим статусом пока нет.</p>
             }
+
+            <app-admin-pagination
+                [total]="visible.length"
+                [page]="listPage.current(visible.length)"
+                (pageChange)="listPage.page = $event"
+            ></app-admin-pagination>
         </section>
     }
     @if (feedback) {

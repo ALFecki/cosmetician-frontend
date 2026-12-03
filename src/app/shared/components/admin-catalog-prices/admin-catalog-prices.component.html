@@ -111,7 +111,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @for (item of result.items; track item.variantId) {
+                                @for (item of previewPage.items(result.items); track item.variantId) {
                                     <tr>
                                         <th scope="row" class="fw-normal">{{ item.title }}</th>
                                         <td class="text-nowrap">{{ item.volume }} мл</td>
@@ -124,6 +124,11 @@
                             </tbody>
                         </table>
                     </div>
+                    <app-admin-pagination
+                        [total]="result.items.length"
+                        [page]="previewPage.current(result.items.length)"
+                        (pageChange)="previewPage.page = $event"
+                    ></app-admin-pagination>
                 }
             </section>
         }

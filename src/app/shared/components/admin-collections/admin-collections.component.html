@@ -157,7 +157,7 @@
         <p class="surface empty-state">Подборок пока нет.</p>
     } @else {
         <ul class="surface collection-list list-unstyled">
-            @for (collection of collections; track collection.id) {
+            @for (collection of listPage.items(collections); track collection.id) {
                 <li>
                     <div>
                         <h2>{{ collection.title }}</h2>
@@ -196,5 +196,10 @@
                 </li>
             }
         </ul>
+        <app-admin-pagination
+            [total]="collections.length"
+            [page]="listPage.current(collections.length)"
+            (pageChange)="listPage.page = $event"
+        ></app-admin-pagination>
     }
 }

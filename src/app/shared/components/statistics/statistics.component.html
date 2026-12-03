@@ -253,7 +253,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @for (item of brandProfitability; track item) {
+                                @for (item of listPage.items(brandProfitability); track item) {
                                     <tr>
                                         <td class="fw-bold">{{ item.brandName }}</td>
                                         <td>
@@ -270,6 +270,11 @@
                             </tbody>
                         </table>
                     </div>
+                    <app-admin-pagination
+                        [total]="brandProfitability.length"
+                        [page]="listPage.current(brandProfitability.length)"
+                        (pageChange)="listPage.page = $event"
+                    ></app-admin-pagination>
                 </div>
             }
             @if (activeSection === 'roi') {
@@ -286,7 +291,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @for (item of weightedROI; track item) {
+                                @for (item of listPage.items(weightedROI); track item) {
                                     <tr>
                                         <td class="fw-bold">{{ item.brandName }}</td>
                                         <td>
@@ -302,6 +307,11 @@
                             </tbody>
                         </table>
                     </div>
+                    <app-admin-pagination
+                        [total]="weightedROI.length"
+                        [page]="listPage.current(weightedROI.length)"
+                        (pageChange)="listPage.page = $event"
+                    ></app-admin-pagination>
                 </div>
             }
             @if (activeSection === 'turnover') {
@@ -319,7 +329,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @for (item of inventoryTurnover; track item) {
+                                @for (item of listPage.items(inventoryTurnover); track item) {
                                     <tr>
                                         <td class="fw-bold">{{ item.brandName }}</td>
                                         <td>
@@ -336,6 +346,11 @@
                             </tbody>
                         </table>
                     </div>
+                    <app-admin-pagination
+                        [total]="inventoryTurnover.length"
+                        [page]="listPage.current(inventoryTurnover.length)"
+                        (pageChange)="listPage.page = $event"
+                    ></app-admin-pagination>
                 </div>
             }
         </div>

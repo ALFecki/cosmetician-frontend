@@ -252,8 +252,10 @@
         <p class="surface empty-state">Баннеров пока нет.</p>
     } @else {
         <div class="surface banner-surface">
-            <ol class="banner-list" role="list" aria-label="Порядок баннеров на главной">
-                @for (banner of banners; track banner.id; let index = $index; let last = $last) {
+            @let start = (listPage.current(banners.length) - 1) * listPage.size;
+            <ol class="banner-list" role="list" aria-label="Порядок баннеров на главной" [attr.start]="start + 1">
+                @for (banner of listPage.items(banners); track banner.id) {
+                    @let index = start + $index;
                     @let title = name(banner);
                     <li class="banner-row">
                         <div class="banner-info">
@@ -283,7 +285,7 @@
                                 type="button"
                                 class="btn btn-outline-secondary"
                                 #moveDown
-                                [disabled]="saving || last"
+                                [disabled]="saving || index === banners.length - 1"
                                 [attr.aria-label]="'Ниже: ' + title"
                                 (click)="move(index, 1, moveDown, moveUp)"
                             >
@@ -302,6 +304,11 @@
                     </li>
                 }
             </ol>
+            <app-admin-pagination
+                [total]="banners.length"
+                [page]="listPage.current(banners.length)"
+                (pageChange)="listPage.page = $event"
+            ></app-admin-pagination>
             @if (orderChanged || needsOrderNormalization || orderError) {
                 <div class="order-actions">
                     @if (needsOrderNormalization) {

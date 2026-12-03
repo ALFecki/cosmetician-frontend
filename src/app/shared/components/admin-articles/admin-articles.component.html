@@ -244,17 +244,18 @@
     </div>
 } @else if (loading) {
     <p class="editor-width" role="status">Загрузка статей…</p>
-} @else if (articles?.length) {
+} @else if (articles && articles.length) {
     @if (loadingId) {
         <p class="editor-width" role="status">Загрузка статьи…</p>
     }
     @if (canSelectFeatured) {
+        @let published = publishedArticles;
         <section class="featured-editor editor-width mb-4" aria-labelledby="admin-featured-heading">
             <h2 id="admin-featured-heading">Статьи на главной</h2>
             <p>Выберите до трёх опубликованных статей в порядке показа.</p>
             <fieldset [disabled]="saving || !!loadingId">
                 <legend class="visually-hidden">Опубликованные статьи</legend>
-                @for (article of publishedArticles; track article.id) {
+                @for (article of featuredPage.items(published); track article.id) {
                     @let position = featuredIds.indexOf(article.id) + 1;
                     <label class="featured-choice">
                         <input
@@ -270,6 +271,12 @@
                         }
                     </label>
                 }
+
+                <app-admin-pagination
+                    [total]="published.length"
+                    [page]="featuredPage.current(published.length)"
+                    (pageChange)="featuredPage.page = $event"
+                ></app-admin-pagination>
                 <div class="featured-actions">
                     <button type="button" class="btn btn-primary" [disabled]="!featuredChanged" (click)="saveFeatured()">
                         Сохранить подборку
@@ -280,7 +287,7 @@
         </section>
     }
     <ul class="article-list editor-width list-unstyled" aria-label="Список статей">
-        @for (article of articles; track article.id) {
+        @for (article of listPage.items(articles); track article.id) {
             <li class="article-entry">
                 <div class="article-thumbnail">
                     <span>Без обложки</span>
@@ -313,6 +320,12 @@
             </li>
         }
     </ul>
+    <app-admin-pagination
+        class="editor-width"
+        [total]="articles.length"
+        [page]="listPage.current(articles.length)"
+        (pageChange)="listPage.page = $event"
+    ></app-admin-pagination>
 } @else if (articles) {
     <p class="article-empty editor-width">Статей пока нет.</p>
 } @else {

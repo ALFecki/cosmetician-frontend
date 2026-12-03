@@ -14,6 +14,21 @@ export interface OrderMinimalModel {
     updatedAt: Date;
 }
 
+export interface AdminOrderListItem
+    extends Pick<OrderMinimalModel, 'id' | 'personId' | 'orderId' | 'status' | 'paymentStatus' | 'totalPrice' | 'createdAt'> {
+    firstName: string | null;
+    secondName: string | null;
+    phone: string | null;
+    email: string | null;
+}
+
+export type AdminOrderSort = 'newest' | 'oldest' | 'amount_high' | 'amount_low' | 'updated' | 'number' | 'customer' | 'status';
+
+export interface AdminOrderPage {
+    data: AdminOrderListItem[];
+    total: number;
+}
+
 export interface OrderModel extends OrderMinimalModel {
     cartRevision?: number;
     contactSnapshot?: (CheckoutDetails & { phone: string; phoneVerified?: boolean }) | null;

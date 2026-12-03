@@ -13,3 +13,15 @@ export function adminOrderStatusLabel(status: string): string {
         (status === 'NotChecked' ? 'Не оформлен' : status)
     );
 }
+
+const paymentStatuses: Record<string, string> = {
+    completed: 'Оплачено',
+    pending: 'Ожидает оплаты',
+    notpaid: 'Ожидает оплаты',
+    processing: 'Обработка оплаты',
+    failed: 'Ошибка оплаты',
+};
+
+export function adminOrderPaymentLabel(status: string): string {
+    return paymentStatuses[status?.toLowerCase()] ?? 'Не указан';
+}
