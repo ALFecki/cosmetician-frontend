@@ -149,8 +149,10 @@
                                             formControlName="deliveryMethod"
                                         />
                                         <div class="option-content">
-                                            <div class="option-title">Стандартная</div>
-                                            <div class="option-description">Сегодня - завтра • 10 р. (от 250 р. бесплатно)</div>
+                                            <div class="option-title">Курьер магазина</div>
+                                            <div class="option-description">
+                                                Минск и ближайшие пригороды до 5 км от МКАД · 10 р. (от 250 р. бесплатно)
+                                            </div>
                                         </div>
                                     </label>
                                     <label class="form-check delivery-option" for="post">
@@ -288,19 +290,71 @@
                                     <div class="address-fields mt-2">
                                         <div class="row g-2">
                                             <div class="col-md-6">
-                                                <label for="city" class="form-label">Город *</label>
-                                                <input
-                                                    type="text"
-                                                    class="form-control form-control-sm"
-                                                    id="city"
-                                                    autocomplete="address-level2"
-                                                    formControlName="city"
-                                                    [class.is-invalid]="getFieldError('city')"
-                                                />
-                                                @if (getFieldError('city')) {
-                                                    <div class="invalid-feedback">
-                                                        {{ getFieldError('city') }}
+                                                <label for="city" class="form-label">Населённый пункт *</label>
+                                                @if (confirmationForm.get('deliveryMethod')?.value === 'standart') {
+                                                    @let outsideZone = confirmationForm.get('city')?.hasError('outsideCourierZone');
+                                                    <select
+                                                        class="form-select form-select-sm"
+                                                        id="city"
+                                                        formControlName="city"
+                                                        [class.is-invalid]="outsideZone || getFieldError('city')"
+                                                        aria-describedby="courier-localities-help"
+                                                    >
+                                                        <option value="">Выберите населённый пункт</option>
+                                                        @if (outsideZone) {
+                                                            <option [value]="confirmationForm.get('city')?.value" disabled>
+                                                                {{ confirmationForm.get('city')?.value }}
+                                                            </option>
+                                                        }
+                                                        @for (locality of courierLocalities; track locality) {
+                                                            <option [value]="locality">{{ locality }}</option>
+                                                        }
+                                                    </select>
+                                                    <div id="courier-localities-help" class="form-text">
+                                                        @if (courierLocalitiesLoading) {
+                                                            Загружаем список пригородов…
+                                                        } @else if (courierLocalitiesError) {
+                                                            Список пригородов временно недоступен.
+                                                            <button
+                                                                class="btn btn-link btn-sm p-0"
+                                                                type="button"
+                                                                (click)="loadCourierLocalities()"
+                                                            >
+                                                                Повторить
+                                                            </button>
+                                                        } @else {
+                                                            Если вашего населённого пункта нет в списке, выберите Европочту.
+                                                        }
                                                     </div>
+                                                    <div class="form-text">
+                                                        Данные
+                                                        <a href="https://www.geonames.org/export/" target="_blank" rel="noopener"
+                                                            >GeoNames</a
+                                                        >
+                                                        и
+                                                        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+                                                            >OpenStreetMap</a
+                                                        >
+                                                    </div>
+                                                    @if (outsideZone && !courierLocalitiesLoading && !courierLocalitiesError) {
+                                                        <div class="invalid-feedback d-block">
+                                                            Уточните населённый пункт из списка или выберите Европочту.
+                                                        </div>
+                                                    } @else if (getFieldError('city') && !outsideZone) {
+                                                        <div class="invalid-feedback d-block">{{ getFieldError('city') }}</div>
+                                                    }
+                                                } @else {
+                                                    <input
+                                                        type="text"
+                                                        class="form-control form-control-sm"
+                                                        id="city"
+                                                        autocomplete="address-level2"
+                                                        formControlName="city"
+                                                        [class.is-invalid]="getFieldError('city')"
+                                                    />
+                                                    @if (getFieldError('city')) {
+                                                        <div class="invalid-feedback">{{ getFieldError('city') }}</div>
+                                                    }
                                                 }
                                             </div>
                                             <div class="col-md-6">

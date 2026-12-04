@@ -65,6 +65,8 @@ test('serves sanitized public catalog, absolute public images and 340 genuine pl
     assert.match(products.data.data[0].image, /^https:\/\/skviderm.by\/api\/images\//);
     assert.doesNotMatch(products.text, /cost_?price|password|csrf_token/i);
     const placements = await request(server, '/api/post_placements');
+    const localities = await request(server, '/api/checkout/courier-localities');
+    assert.deepEqual(localities.data, ['Минск', 'Копище (Минский район)']);
     assert.equal(placements.data.data.length, 340);
     assert.equal(placements.data.data[0].number, 1);
     assert.match(placements.data.data[0].address, /Монтажников/);

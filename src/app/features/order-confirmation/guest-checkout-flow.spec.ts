@@ -50,7 +50,7 @@ describe('Guest checkout submission and recovery', () => {
         router.navigate.and.resolveTo(true);
         component = new OrderConfirmationComponent(
             new FormBuilder(),
-            { quoteCart: async () => quote } as unknown as OrderService,
+            { quoteCart: async () => quote, getCourierLocalities: () => of(['Минск']) } as unknown as OrderService,
             cart,
             {
                 ready: Promise.resolve(),

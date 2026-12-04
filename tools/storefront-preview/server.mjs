@@ -196,6 +196,7 @@ export function createPreviewServer({ backend = false } = {}) {
             return '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Тестовая оплата</title><body><h1>Тестовая оплата</h1><p>Заказ сохранён только в памяти локальной песочницы. Деньги не списываются, платёжные данные не запрашиваются, письма не отправляются.</p><a href="http://localhost:4300/orders">Вернуться к тестовым заказам</a></body></html>';
         }
         if (method === 'GET' && path === '/api/maintenance/status') return { status: 'success', enabled: false };
+        if (method === 'GET' && path === '/api/checkout/courier-localities') return ['Минск', 'Копище (Минский район)'];
         if (method === 'GET' && path === '/api/product') return productList(params);
         if (method === 'GET' && names.includes(path.slice(5)) && path.startsWith('/api/')) return catalog[path.slice(5)];
         const publicItem = path.match(/^\/api\/(product|brand|category)\/([^/]+)$/);
