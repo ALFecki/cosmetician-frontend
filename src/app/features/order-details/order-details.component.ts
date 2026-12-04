@@ -1,3 +1,4 @@
+import { AnalyticsService } from '../../shared/services/analytics.service';
 import { GuestCheckoutService } from '../../shared/services/guest-checkout.service';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
@@ -42,6 +43,7 @@ export class OrderDetailsComponent implements OnInit {
         private personService: PersonService,
         private toastService: ToastService,
         private paymentService: PaymentService,
+        private analytics: AnalyticsService,
         private guestCheckout: GuestCheckoutService,
     ) {
         this.authService.getCurrentUser().subscribe(user => {
@@ -349,6 +351,8 @@ export class OrderDetailsComponent implements OnInit {
             const payment = await firstValueFrom(
                 this.guestMode ? this.guestCheckout.pay(order.id) : this.paymentService.processPayment(order),
             );
+            this.analytics.track({ kind: 'payment_redirect' });
+            this.analytics.flushBeforeNavigation();
             window.location.assign(payment.formUrl);
         } catch (error) {
             this.toastService.show(apiMessage(error, 'Не удалось перейти к оплате. Попробуйте позже.'), 'error');

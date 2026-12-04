@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, HostListener, OnDestroy, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, HostListener, inject, OnDestroy, OnInit, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subject, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { ProductModel, ProductVariantModel } from '../../../../shared/models/product.model';
+import { AnalyticsService } from '../../../../shared/services/analytics.service';
 import { ProductService } from '../../../../shared/services/product.service';
 import { getBundleComparison } from '../../../../shared/utils/bundle.utils';
 import { ImageUrlPipe } from '../../../../shared/utils/image-url.pipe';
@@ -17,6 +18,7 @@ import { getVariantPriceInfo } from '../../../../shared/utils/promotion.utils';
     imports: [CommonModule, FormsModule, ImageUrlPipe],
 })
 export class ProductSearchComponent implements OnInit, OnDestroy {
+    private readonly analytics = inject(AnalyticsService);
     @Output() closeSearch = new EventEmitter<void>();
     protected readonly getBundleComparison = getBundleComparison;
     protected readonly getVariantPriceInfo = getVariantPriceInfo;
@@ -71,6 +73,9 @@ export class ProductSearchComponent implements OnInit, OnDestroy {
 
         this.productService.getAll(filters).subscribe({
             next: response => {
+                if (!this.subscription?.closed && this.searchQuery === query) {
+                    this.analytics.track({ kind: 'search_results', context: response.data.length ? 'found' : 'empty' });
+                }
                 this.searchResults = response.data;
                 this.isLoading = false;
             },

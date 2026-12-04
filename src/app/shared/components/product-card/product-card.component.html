@@ -49,7 +49,14 @@
 
     @if (!loading && !error && product) {
         @let selectedPrice = getSelectedVariantPriceInfo();
-        <div class="product-main-card">
+        <div
+            class="product-main-card"
+            [appAnalyticsImpression]="{
+                kind: 'product_view',
+                context: product.isManagedBundle ? 'bundle' : 'product',
+                entityId: product.id,
+            }"
+        >
             <div class="row g-4 align-items-start">
                 <div class="col-lg-5 d-flex align-items-center justify-content-center">
                     <img [src]="product.image | imageUrl" [alt]="product.title" class="product-main-image" loading="lazy" />
@@ -236,7 +243,22 @@
                                 <ul>
                                     @for (bundle of product.bundles; track bundle.id) {
                                         <li>
-                                            <a [routerLink]="['/product', bundle.id]">{{ bundle.title }}</a>
+                                            <a
+                                                [routerLink]="['/product', bundle.id]"
+                                                [appAnalyticsImpression]="{
+                                                    kind: 'content_view',
+                                                    context: 'bundle_product',
+                                                    entityId: bundle.id,
+                                                }"
+                                                (click)="
+                                                    analytics.track({
+                                                        kind: 'content_click',
+                                                        context: 'bundle_product',
+                                                        entityId: bundle.id,
+                                                    })
+                                                "
+                                                >{{ bundle.title }}</a
+                                            >
                                         </li>
                                     }
                                 </ul>

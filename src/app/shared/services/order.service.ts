@@ -77,7 +77,15 @@ export class OrderService extends DataService<OrderModel, CreateOrderSchema, Upd
         return of(0);
     }
 
-    getAdminPage(params: { page: number; limit: number; status: string; q: string; sort: AdminOrderSort }): Observable<AdminOrderPage> {
+    getAdminPage(params: {
+        page: number;
+        limit: number;
+        status: string;
+        q: string;
+        sort: AdminOrderSort;
+        from?: string;
+        to?: string;
+    }): Observable<AdminOrderPage> {
         return this.http.post<AdminOrderPage>(`${environment.server_url}/admin/orders/search`, params, {
             context: new HttpContext().set(SKIP_GLOBAL_LOADER, true),
             timeout: 15_000,

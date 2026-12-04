@@ -5,7 +5,12 @@
             @for (item of items; track $index) {
                 <li>
                     @if (item.productId; as productId) {
-                        <a class="bundle-link" [routerLink]="['/product', productId]" (click)="followComponentLink($event)">
+                        <a
+                            class="bundle-link"
+                            [routerLink]="['/product', productId]"
+                            [appAnalyticsImpression]="{ kind: 'content_view', context: 'bundle_product', entityId: productId }"
+                            (click)="followComponentLink($event, productId)"
+                        >
                             {{ item.name }}
                         </a>
                     } @else {

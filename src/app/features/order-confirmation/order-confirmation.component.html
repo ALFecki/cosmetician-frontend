@@ -40,6 +40,7 @@
                     @if (needsPhone) {
                         <div class="form-section mb-3">
                             <app-phone-auth
+                                [trackCheckout]="true"
                                 [purpose]="phonePurpose"
                                 (authenticated)="phoneAuthenticated()"
                                 (emailLogin)="loginModalService.openLoginModal(true)"
@@ -147,6 +148,7 @@
                                             value="standart"
                                             id="standart"
                                             formControlName="deliveryMethod"
+                                            (change)="trackDeliveryChoice('store_courier')"
                                         />
                                         <div class="option-content">
                                             <div class="option-title">Курьер магазина</div>
@@ -162,6 +164,7 @@
                                             value="post"
                                             id="post"
                                             formControlName="deliveryMethod"
+                                            (change)="trackDeliveryChoice('europost', confirmationForm.get('courierDelivery')?.value)"
                                         />
                                         <div class="option-content">
                                             <div class="option-title">Европочта</div>
@@ -175,6 +178,7 @@
                                             value="pickup"
                                             id="pickup"
                                             formControlName="deliveryMethod"
+                                            (change)="trackDeliveryChoice('pickup')"
                                         />
                                         <div class="option-content">
                                             <div class="option-title">Самовывоз</div>
@@ -276,7 +280,9 @@
                                             <input
                                                 type="checkbox"
                                                 id="courierDelivery"
+                                                #courierDelivery
                                                 formControlName="courierDelivery"
+                                                (change)="trackDeliveryChoice('europost', courierDelivery.checked)"
                                                 class="form-check-input"
                                             />
                                             <label for="courierDelivery" class="form-check-label">Курьер до двери (+10 р.)</label>

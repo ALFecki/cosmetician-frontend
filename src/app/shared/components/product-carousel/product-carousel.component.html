@@ -15,12 +15,16 @@
     @if (!loading && !error) {
         <div class="product-carousel" #productCarousel>
             @for (product of products; track product.id) {
-                <article class="story-card">
+                <article
+                    class="story-card"
+                    [appAnalyticsImpression]="{ kind: 'content_view', context: 'bundle_product', entityId: product.id }"
+                    [appAnalyticsImpressionEnabled]="!!product.isManagedBundle"
+                >
                     @let variant = getLowestPricedVariant(product);
                     <a
                         class="product-image"
                         [routerLink]="['/product', product.id]"
-                        (click)="scrollToProduct($event)"
+                        (click)="scrollToProduct($event, product)"
                         [attr.aria-label]="'Посмотреть ' + product.title"
                     >
                         <img
@@ -32,7 +36,7 @@
                         />
                     </a>
                     <p class="product-brand">{{ product.brand.title }}</p>
-                    <a class="product-name" [routerLink]="['/product', product.id]" (click)="scrollToProduct($event)">{{
+                    <a class="product-name" [routerLink]="['/product', product.id]" (click)="scrollToProduct($event, product)">{{
                         product.title
                     }}</a>
                     <div class="story-bottom">
@@ -45,7 +49,7 @@
                         <a
                             class="story-open"
                             [routerLink]="['/product', product.id]"
-                            (click)="scrollToProduct($event)"
+                            (click)="scrollToProduct($event, product)"
                             [attr.aria-label]="'Выбрать ' + product.title"
                         >
                             →

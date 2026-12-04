@@ -1,13 +1,17 @@
 @if (page$ | async; as page) {
     @if (page.kind === 'ready') {
-        <header class="sf-container sf-page-header collection-header">
+        <header
+            class="sf-container sf-page-header collection-header"
+            [appAnalyticsImpression]="{ kind: 'content_view', context: 'collection', entityId: page.collection.id }"
+            [appAnalyticsImpressionEnabled]="!!page.collection.id"
+        >
             <h1>{{ page.collection.title }}</h1>
             @if (page.collection.description) {
                 <p>{{ page.collection.description }}</p>
             }
         </header>
         @if (page.collection.products.length) {
-            <app-products [curatedProducts]="page.collection.products"></app-products>
+            <app-products [curatedProducts]="page.collection.products" [collectionId]="page.collection.id"></app-products>
         } @else {
             <div class="sf-container collection-state">
                 <p>В этой подборке пока нет товаров.</p>

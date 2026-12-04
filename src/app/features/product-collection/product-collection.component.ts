@@ -6,10 +6,12 @@ import { catchError, combineLatest, distinctUntilChanged, map, Observable, of, s
 import { environment } from '../../../environments/environment';
 import { SingleResponse } from '../../shared/base/schemas/base_schema';
 import { ProductsComponent } from '../../shared/components/products/products.component';
+import { AnalyticsImpressionDirective } from '../../shared/directives/analytics-impression.directive';
 import { SKIP_GLOBAL_LOADER } from '../../shared/interceptors/loader.interceptor';
 import { ProductModel } from '../../shared/models/product.model';
 
 interface ProductCollection {
+    id?: string;
     slug: string;
     title: string;
     description: string;
@@ -20,7 +22,7 @@ type CollectionPage = { kind: 'loading' | 'missing' | 'error' } | { kind: 'ready
 
 @Component({
     selector: 'app-product-collection',
-    imports: [AsyncPipe, RouterLink, ProductsComponent],
+    imports: [AsyncPipe, RouterLink, ProductsComponent, AnalyticsImpressionDirective],
     templateUrl: './product-collection.component.html',
     styleUrl: './product-collection.component.scss',
 })

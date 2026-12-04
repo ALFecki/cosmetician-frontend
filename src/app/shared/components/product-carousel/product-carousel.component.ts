@@ -3,7 +3,9 @@ import { Component, DestroyRef, ElementRef, inject, Input, OnInit, ViewChild } f
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
+import { AnalyticsImpressionDirective } from '../../directives/analytics-impression.directive';
 import { ProductModel, ProductVariantModel } from '../../models/product.model';
+import { AnalyticsService } from '../../services/analytics.service';
 import { ProductService } from '../../services/product.service';
 import { getBundleComparison } from '../../utils/bundle.utils';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
@@ -13,10 +15,11 @@ import { getVariantPriceInfo } from '../../utils/promotion.utils';
     selector: 'app-product-carousel',
     templateUrl: './product-carousel.component.html',
     styleUrls: ['./product-carousel.component.scss'],
-    imports: [CommonModule, ImageUrlPipe, RouterLink],
+    imports: [CommonModule, ImageUrlPipe, RouterLink, AnalyticsImpressionDirective],
 })
 export class ProductCarouselComponent implements OnInit {
     protected readonly getBundleComparison = getBundleComparison;
+    private readonly analytics = inject(AnalyticsService);
     private readonly destroyRef = inject(DestroyRef);
 
     @Input() featureBundles = false;
@@ -81,7 +84,8 @@ export class ProductCarouselComponent implements OnInit {
         }
     }
 
-    scrollToProduct(event: MouseEvent): void {
+    scrollToProduct(event: MouseEvent, product: ProductModel): void {
+        if (product.isManagedBundle) this.analytics.track({ kind: 'content_click', context: 'bundle_product', entityId: product.id });
         if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }

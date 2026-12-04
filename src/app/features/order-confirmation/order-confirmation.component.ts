@@ -18,6 +18,7 @@ import { PromocodeModel } from '../../shared/models/promocode.model';
 import { PromotionModel } from '../../shared/models/promotion.model';
 import { PostPlacement } from '../../shared/models/utils.interface';
 import { UpdateOrderSchema } from '../../shared/schemas/order.schema';
+import { AnalyticsService } from '../../shared/services/analytics.service';
 import { AuthService } from '../../shared/services/auth.service';
 import { CartService } from '../../shared/services/cart.service';
 import { OrderService } from '../../shared/services/order.service';
@@ -58,6 +59,7 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
     private savedPlacementId: number | null = null;
     private restoredCustomer: string | null = null;
     private orderSaved = false;
+    private courierZoneWarning = false;
     get needsPhone(): boolean {
         return this.phoneCheckout && !this.authService.guestCheckoutAvailable && !this.hasVerifiedPhone;
     }
@@ -105,6 +107,7 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
         private promotionService: PromotionService,
         public loginModalService: LoginModalService,
         private guestCheckout: GuestCheckoutService,
+        private analytics?: AnalyticsService,
     ) {
         this.currentUser$ = this.authService.getCurrentUser();
         this.loadPostPlacements();
@@ -212,6 +215,8 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
             this.confirmationForm.get('apartment')?.updateValueAndValidity();
         });
 
+        this.subscriptions.add(this.confirmationForm.get('city')?.valueChanges.subscribe(() => this.trackCourierZone()));
+
         this.confirmationForm.get('postPlacementFilter')?.valueChanges.subscribe(filterText => {
             if (filterText !== this.selectedPlacementText) {
                 this.confirmationForm.get('postPlacement')?.setValue('');
@@ -270,6 +275,8 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
             }
             this.loadCartItems();
         }
+        this.analytics?.track({ kind: 'checkout_start' });
+        if (this.phoneCheckout && this.hasVerifiedPhone) this.analytics?.track({ kind: 'sms_already_verified' });
         this.subscriptions.add(
             this.currentUser$.subscribe(user => {
                 if (user) {
@@ -309,6 +316,30 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
         this.quoteVersion++;
     }
 
+    protected trackDeliveryChoice(method: 'store_courier' | 'europost' | 'pickup', courier = false): void {
+        const context = method === 'europost' && courier ? 'europost_courier' : method;
+        this.analytics?.track({ kind: 'delivery_selected', context });
+        if (method !== 'store_courier' && this.courierZoneWarning) {
+            this.courierZoneWarning = false;
+            this.analytics?.track({ kind: 'delivery_recovered' });
+        }
+    }
+
+    private trackCourierZone(): void {
+        if (this.courierLocalitiesLoading || this.courierLocalitiesError) return;
+        const city = this.confirmationForm.get('city');
+        if (this.confirmationForm.get('deliveryMethod')?.value !== 'standart' || !city?.value) return;
+        const outside = city.hasError('outsideCourierZone');
+        if (outside === this.courierZoneWarning) return;
+        this.courierZoneWarning = outside;
+        this.analytics?.track({ kind: outside ? 'delivery_outside' : 'delivery_recovered' });
+    }
+
+    private trackPaymentRedirect(): void {
+        this.analytics?.track({ kind: 'payment_redirect' });
+        this.analytics?.flushBeforeNavigation();
+    }
+
     private restoreDelivery(details: CheckoutDetails | null | undefined): void {
         if (!details) return;
         this.confirmationForm.patchValue({
@@ -323,6 +354,7 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
             postalCode: details.address?.postalCode || '',
         });
         this.updateCourierCity();
+        this.trackCourierZone();
         this.savedPlacementId = details.postPlacementId;
         this.restorePlacement();
     }
@@ -341,6 +373,7 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
                         this.courierLocalitiesError = true;
                     }
                     this.courierLocalitiesLoading = false;
+                    this.trackCourierZone();
                 },
                 error: () => {
                     this.courierLocalitiesLoading = false;
@@ -563,6 +596,7 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
                     const payment = await firstValueFrom(
                         guestOrder ? this.guestCheckout.pay(order.id) : this.paymentService.processPayment(order),
                     );
+                    this.trackPaymentRedirect();
                     window.location.assign(payment.formUrl);
                     return;
                 } catch (error) {
@@ -641,6 +675,7 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
                     const orderMinimal = await firstValueFrom(this.orderService.getMinimalById(this.currentOrder!.id));
                     const paymentResponse = await this.paymentService.processPayment(orderMinimal!).toPromise();
                     if (paymentResponse && paymentResponse.formUrl) {
+                        this.trackPaymentRedirect();
                         window.location.href = paymentResponse.formUrl;
                         return;
                     } else {

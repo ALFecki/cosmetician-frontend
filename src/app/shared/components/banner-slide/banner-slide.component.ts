@@ -2,6 +2,7 @@ import { NgStyle, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { BannerModel, BannerTextStyle, homeBannerId } from '../../models/banner.model';
+import { AnalyticsService } from '../../services/analytics.service';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
 
 function textStyle(style?: BannerTextStyle) {
@@ -29,6 +30,12 @@ export class BannerSlideComponent {
     readonly consultation = output<void>();
 
     private readonly router = inject(Router);
+
+    protected trackClick(): void {
+        if (!this.previewDevice()) this.analytics.track({ kind: 'content_click', context: 'banner', entityId: this.banner().id });
+    }
+
+    private readonly analytics = inject(AnalyticsService);
 
     protected readonly welcome = computed(() => this.banner().id === homeBannerId);
     protected readonly titleLines = computed(() => this.banner().title.split('\n'));

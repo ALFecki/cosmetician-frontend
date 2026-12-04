@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { afterNextRender, Component, inject, signal } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { map, Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { IconsModule } from '../../base/icons/icons.module';
 import { BrandModel } from '../../models/brand.model';
 import { CategoryModel } from '../../models/category.model';
+import { AnalyticsService } from '../../services/analytics.service';
 import { ArticleService } from '../../services/article.service';
 import { BrandService } from '../../services/brand.service';
 import { CategoryService } from '../../services/category.service';
@@ -17,6 +18,8 @@ import { CategoryService } from '../../services/category.service';
     styleUrl: './footer.component.scss',
 })
 export class FooterComponent {
+    protected readonly analytics = inject(AnalyticsService);
+    protected readonly analyticsReady = signal(false);
     readonly hasPublishedArticles$ = inject(ArticleService).hasPublished$;
     categories$: Observable<CategoryModel[]>;
     brands$: Observable<BrandModel[]>;
@@ -51,6 +54,10 @@ export class FooterComponent {
         private categoryService: CategoryService,
         private brandService: BrandService,
     ) {
+        afterNextRender(() => {
+            this.analytics.start();
+            this.analyticsReady.set(true);
+        });
         this.categories$ = this.categoryService.getCategoriesList().pipe(map(categories => this.getRandomUniqueElements(categories, 5)));
         this.brands$ = this.brandService.getBrandsList().pipe(map(brands => this.getRandomUniqueElements(brands, 5)));
     }

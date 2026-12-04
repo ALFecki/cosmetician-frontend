@@ -1,3 +1,4 @@
+import { AnalyticsService } from './analytics.service';
 import { GuestCheckoutService } from './guest-checkout.service';
 import { CartItemInput, CartQuote, CheckoutRequest } from '../models/checkout.model';
 import { apiMessage } from '../utils/api-message';
@@ -52,6 +53,7 @@ export class CartService implements OnDestroy {
         private orderService: OrderService,
         private toastService: ToastService,
         private guestCheckout: GuestCheckoutService,
+        private analytics?: AnalyticsService,
     ) {
         this.ready = this.initialize();
         this.subscriptions.add(
@@ -496,11 +498,17 @@ export class CartService implements OnDestroy {
             if (generation !== this.generation) return;
             if (this.enabled) {
                 await this.changePhoneCart(variantId, 1);
-                if (showSuccess && generation === this.generation) this.toastService.show('Товар добавлен в корзину', 'success');
+                if (showSuccess && generation === this.generation) {
+                    const product = this.currentQuote?.order.products.find(item => item.variant.id === variantId)?.product;
+                    if (product) this.analytics?.trackProduct('cart_add', product);
+                    this.toastService.show('Товар добавлен в корзину', 'success');
+                }
                 return;
             }
             const order = await this.orderService.addProductToOrder(variantId);
             if (order) {
+                const product = order.products.find(item => item.variant.id === variantId)?.product;
+                if (showSuccess && product) this.analytics?.trackProduct('cart_add', product);
                 const updatedItems = order.products.map(item => ({
                     product: item.product,
                     variant: item.variant,

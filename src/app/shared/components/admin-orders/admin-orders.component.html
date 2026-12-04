@@ -46,6 +46,12 @@
             </select>
         </label>
     </div>
+    @if (period; as dates) {
+        <div class="order-period">
+            <span>Дата заказа: {{ formatDate(dates.from) }} – {{ formatDate(dates.to) }} · Минск</span>
+            <button type="button" class="refresh-button" (click)="removePeriod()">Убрать даты</button>
+        </div>
+    }
     @if (error) {
         <div class="orders-empty" role="alert">
             <strong>Не удалось загрузить заказы</strong>
@@ -137,7 +143,7 @@
     } @else {
         <div class="orders-empty">
             <i-bs name="bag-check" aria-hidden="true"></i-bs>
-            @if (status || search.value.trim()) {
+            @if (period || status || search.value.trim()) {
                 <strong>Заказы не найдены</strong>
                 <button type="button" class="refresh-button" (click)="clearFilters()">Сбросить фильтры</button>
             } @else {

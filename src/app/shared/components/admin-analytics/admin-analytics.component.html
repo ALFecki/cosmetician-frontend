@@ -1,0 +1,358 @@
+<header class="analytics-heading">
+    <div>
+        <h1>Аналитика</h1>
+        <p>Продажи и поведение посетителей магазина</p>
+    </div>
+    <button class="btn btn-light" type="button" [disabled]="loading" (click)="refresh()">Обновить отчёт</button>
+</header>
+
+<section class="period-panel" aria-label="Период отчёта">
+    <div class="period-controls">
+        <div class="choices" role="group" aria-label="Быстрый выбор периода">
+            @for (preset of presets; track preset.days) {
+                <button type="button" [attr.aria-pressed]="matchesPreset(preset.days)" (click)="selectPreset(preset.days)">
+                    {{ preset.title }}
+                </button>
+            }
+        </div>
+        <form class="period-form" (ngSubmit)="applyPeriod()">
+            <label for="analytics-from">С</label>
+            <input
+                id="analytics-from"
+                type="date"
+                class="form-control"
+                name="from"
+                aria-label="Начало периода"
+                [(ngModel)]="draftFrom"
+                [min]="earliestDate"
+                [max]="today"
+                [attr.aria-invalid]="invalidPeriod || null"
+                [attr.aria-describedby]="invalidPeriod ? 'analytics-period-error' : null"
+            />
+            <label for="analytics-to">По</label>
+            <input
+                id="analytics-to"
+                type="date"
+                class="form-control"
+                name="to"
+                aria-label="Конец периода"
+                [(ngModel)]="draftTo"
+                [min]="earliestDate"
+                [max]="today"
+                [attr.aria-invalid]="invalidPeriod || null"
+                [attr.aria-describedby]="invalidPeriod ? 'analytics-period-error' : null"
+            />
+            <button type="submit" class="btn apply-button">Применить</button>
+        </form>
+    </div>
+    @if (invalidPeriod) {
+        <p id="analytics-period-error" class="period-error" role="alert">
+            Укажите период до 366 дней между {{ formatDate(earliestDate) }} и сегодняшним днём.
+        </p>
+    }
+    <p class="comparison">
+        <span>{{ formatDate(period.from) }} – {{ formatDate(period.to) }} · Минск</span>
+        <span>Сравнение с {{ formatDate(previousPeriod.from) }} – {{ formatDate(previousPeriod.to) }}</span>
+    </p>
+</section>
+
+<div class="report" [attr.aria-busy]="loading">
+    @if (loading) {
+        <p class="panel feedback" role="status">Загружаем отчёт…</p>
+    } @else if (failed) {
+        <div class="panel feedback" role="alert">
+            <strong>Не удалось загрузить отчёт</strong>
+            <button class="btn btn-light" type="button" (click)="refresh()">Повторить</button>
+        </div>
+    } @else if (report; as data) {
+        @let tracked = hasTracking(period.to);
+        @let trackedPreviously = hasTracking(previousPeriod.to);
+
+        <section aria-label="Показатели периода">
+            <div class="kpis">
+                @for (card of cards; track card.key) {
+                    @let value = formatMetric(card.key, data.current[card.key], false);
+                    @let isMoney = card.key.endsWith('Cents');
+                    <article class="kpi" [class.highlight]="card.key === 'salesCents'">
+                        <h2>{{ card.title }}</h2>
+                        @if (card.status !== null) {
+                            <a class="kpi-value" [routerLink]="['/admin']" [queryParams]="ordersQuery(card.status)">
+                                {{ value }}
+                                @if (isMoney) {
+                                    <small>BYN</small>
+                                }
+                                <span class="visually-hidden"> · {{ card.title }} · Открыть список заказов</span>
+                            </a>
+                        } @else {
+                            <strong class="kpi-value"
+                                >{{ value }}
+                                @if (isMoney) {
+                                    <small>BYN</small>
+                                }
+                            </strong>
+                        }
+                        <p class="baseline">
+                            Было {{ formatMetric(card.key, data.previous[card.key]) }}
+                            @if (data.previous[card.key]) {
+                                <span>{{ formatChange(data.current[card.key], data.previous[card.key]) }}</span>
+                            }
+                        </p>
+                    </article>
+                }
+            </div>
+            <p class="metric-note">
+                Отчёт использует сохранённую дату и текущий статус заказа. Выручка и средний чек по завершённым заказам включают стоимость
+                товаров после скидок. Доставка в завершённых заказах показана отдельно.
+            </p>
+        </section>
+
+        <section class="panel" aria-labelledby="analytics-daily">
+            <header class="panel-heading">
+                <h2 id="analytics-daily">Динамика по дням</h2>
+                <label class="chart-select" for="analytics-chart-metric">
+                    <span class="visually-hidden">Показатель графика</span>
+                    <select id="analytics-chart-metric" class="form-select" [(ngModel)]="chartMetric">
+                        @for (option of chartOptions; track option.key) {
+                            <option [value]="option.key">{{ option.title }}</option>
+                        }
+                    </select>
+                </label>
+            </header>
+            @let maximum = chartMax;
+            @if (maximum && (chartMetric !== 'visits' || tracked)) {
+                <div class="chart-scroll" tabindex="0" [attr.aria-label]="chartTitle + ' по дням'">
+                    <div class="chart" [style.--days]="data.daily.length" aria-hidden="true">
+                        @for (day of data.daily; track day.date) {
+                            <div class="chart-column" [title]="formatDate(day.date) + ' · ' + formatMetric(chartMetric, day[chartMetric])">
+                                <span [style.height.%]="(day[chartMetric] / maximum) * 100"></span>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="chart-caption">
+                    <span>{{ formatDate(period.from) }}</span
+                    ><span>{{ formatDate(period.to) }}</span>
+                </div>
+            } @else {
+                <p class="empty">
+                    {{ chartMetric === 'visits' ? 'Визитов за этот период нет в отчёте.' : 'За период нет значений для этого показателя.' }}
+                </p>
+            }
+            @if (data.daily.length) {
+                <details>
+                    <summary>Значения по дням</summary>
+                    <div class="table-scroll" tabindex="0" aria-label="Таблица по дням">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Дата</th>
+                                    <th scope="col">Оформлено</th>
+                                    <th scope="col">Завершено</th>
+                                    <th scope="col">Отменено</th>
+                                    <th scope="col">Выручка, BYN</th>
+                                    <th scope="col">Доставка, BYN</th>
+                                    <th scope="col">Визиты</th>
+                                    <th scope="col">Визиты с заказом</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (day of data.daily; track day.date) {
+                                    <tr>
+                                        <th scope="row">
+                                            <time [attr.datetime]="day.date">{{ formatDate(day.date) }}</time>
+                                        </th>
+                                        <td>{{ formatCount(day.orders) }}</td>
+                                        <td>{{ formatCount(day.completed) }}</td>
+                                        <td>{{ formatCount(day.cancelled) }}</td>
+                                        <td>{{ formatMetric('salesCents', day.salesCents) }}</td>
+                                        <td>{{ formatMetric('deliveryCents', day.deliveryCents) }}</td>
+                                        <td>{{ hasTracking(day.date) ? formatCount(day.visits) : '—' }}</td>
+                                        <td>{{ hasTracking(day.date) ? formatCount(day.converted) : '—' }}</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            }
+        </section>
+
+        <div class="paired-panels">
+            <section class="panel" id="analytics-funnel" aria-labelledby="analytics-funnel-title">
+                <header class="panel-heading">
+                    <div>
+                        <h2 id="analytics-funnel-title">От визита до заказа</h2>
+                        <p>По дате визита с согласием на аналитику</p>
+                    </div>
+                </header>
+                @if (!data.trackingSince) {
+                    <p class="empty">Нет доступных данных о визитах.</p>
+                } @else if (!tracked) {
+                    <p class="empty">В периоде данные о визитах недоступны. Доступны с {{ formatDate(data.trackingSince) }}.</p>
+                } @else {
+                    @if (data.trackingSince > period.from) {
+                        <p class="notice">В периоде визиты доступны с {{ formatDate(data.trackingSince) }}.</p>
+                    }
+                    <div class="choices devices" role="group" aria-label="Устройства посетителей">
+                        @for (item of devices; track item.key) {
+                            <button type="button" [attr.aria-pressed]="device === item.key" (click)="device = item.key">
+                                {{ item.title }}
+                            </button>
+                        }
+                    </div>
+                    @if (selectedFunnel; as funnel) {
+                        @if (funnel.visits) {
+                            <p class="funnel-note">Доля от визитов выбранной группы</p>
+                            <ol class="funnel-steps">
+                                @for (step of steps; track step.key) {
+                                    <li>
+                                        <div>
+                                            <span>{{ step.label }}</span
+                                            ><strong
+                                                >{{ formatCount(funnel[step.key]) }} ·
+                                                {{ formatShare(funnel[step.key], funnel.visits) }}</strong
+                                            >
+                                        </div>
+                                        <div class="step-track" aria-hidden="true">
+                                            <span [style.width.%]="(funnel[step.key] / funnel.visits) * 100"></span>
+                                        </div>
+                                    </li>
+                                }
+                            </ol>
+                            @if (
+                                funnel.productToCart !== undefined &&
+                                funnel.cartToCheckout !== undefined &&
+                                funnel.checkoutToOrder !== undefined
+                            ) {
+                                <p class="baseline conversion-comparison">
+                                    После просмотра добавили в корзину {{ formatShare(funnel.productToCart, funnel.productViews) }} · после
+                                    корзины начали оформление {{ formatShare(funnel.cartToCheckout, funnel.cartAdds) }} · после начала
+                                    оформили заказ {{ formatShare(funnel.checkoutToOrder, funnel.checkoutStarts) }}
+                                </p>
+                            }
+                            @if (device === 'all') {
+                                <p class="baseline conversion-comparison">
+                                    @if (trackedPreviously) {
+                                        Ранее {{ formatCount(data.previous.converted) }} из {{ formatCount(data.previous.visits) }} визитов
+                                        с заказом
+                                        @if (data.previous.visits) {
+                                            · {{ formatShare(data.previous.converted, data.previous.visits) }}
+                                        }
+                                        @if (data.trackingSince > previousPeriod.from) {
+                                            · Данные доступны с {{ formatDate(data.trackingSince) }}
+                                        }
+                                    } @else {
+                                        За предыдущий период данные о визитах недоступны.
+                                    }
+                                </p>
+                            }
+                            <div class="checkout-groups">
+                                @for (group of checkoutGroups; track group.title) {
+                                    <details>
+                                        <summary>{{ group.title }}</summary>
+                                        <dl>
+                                            @for (step of group.steps; track step.key) {
+                                                <div>
+                                                    <dt>{{ step.label }}</dt>
+                                                    <dd>
+                                                        {{ formatCount(funnel[step.key]) }} ·
+                                                        {{ formatShare(funnel[step.key], funnel.visits) }}
+                                                    </dd>
+                                                </div>
+                                            }
+                                        </dl>
+                                    </details>
+                                }
+                            </div>
+                        } @else {
+                            <p class="empty">В выбранной группе нет визитов с согласием за этот период.</p>
+                        }
+                    } @else {
+                        <p class="empty">В выбранной группе нет визитов с согласием за этот период.</p>
+                    }
+                }
+            </section>
+
+            <section class="panel repeat-panel" aria-labelledby="analytics-repeat">
+                <header class="panel-heading">
+                    <div>
+                        <h2 id="analytics-repeat">Повторные покупатели</h2>
+                        <p>Покупатели с завершённым заказом за период и хотя бы одним завершённым заказом до его начала</p>
+                    </div>
+                </header>
+                @if (data.current.customers) {
+                    <strong class="repeat-value">{{ formatShare(data.current.repeatCustomers, data.current.customers) }}</strong>
+                    <p>{{ formatCount(data.current.repeatCustomers) }} из {{ formatCount(data.current.customers) }} покупателей</p>
+                } @else {
+                    <p class="empty">За период нет покупателей с завершёнными заказами.</p>
+                }
+                @if (data.previous.customers) {
+                    <p class="baseline">
+                        Ранее {{ formatCount(data.previous.repeatCustomers) }} из {{ formatCount(data.previous.customers) }} ·
+                        {{ formatShare(data.previous.repeatCustomers, data.previous.customers) }}
+                    </p>
+                } @else {
+                    <p class="baseline">За предыдущий период не было покупателей с завершёнными заказами.</p>
+                }
+            </section>
+        </div>
+
+        <div class="tables">
+            @for (table of tables; track table.key) {
+                <section
+                    class="panel"
+                    [class.full-width]="table.key === 'products'"
+                    [attr.aria-labelledby]="'analytics-table-' + table.key"
+                >
+                    <header class="panel-heading">
+                        <div>
+                            <h2 [id]="'analytics-table-' + table.key">{{ table.title }}</h2>
+                            @if (table.key === 'products') {
+                                <p>
+                                    Продажи по товарам, брендам и наборам учитывают завершённые заказы с сохранённой разбивкой цен. Скидки
+                                    на заказ распределяются между позициями пропорционально их стоимости.
+                                </p>
+                            }
+                            @if (table.key === 'payments') {
+                                <p>Для онлайн-оплаты учитываем подтверждение банка, для оплаты при получении — завершённые заказы.</p>
+                            }
+                        </div>
+                    </header>
+                    @if (table.behavioral && !tracked) {
+                        <p class="empty">За этот период данных о действиях посетителей нет.</p>
+                    } @else if (data.tables[table.key]?.length) {
+                        <div class="table-scroll" tabindex="0" [attr.aria-label]="table.title">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">{{ table.item }}</th>
+                                        @for (column of table.columns; track column.key) {
+                                            <th scope="col">{{ column.label }}</th>
+                                        }
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (row of data.tables[table.key]; track $index) {
+                                        <tr>
+                                            <th scope="row">
+                                                {{ row.label }}
+                                                @if (row.context) {
+                                                    <small>{{ row.context }}</small>
+                                                }
+                                            </th>
+                                            @for (column of table.columns; track column.key) {
+                                                <td>{{ formatCell(row, column) }}</td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    } @else {
+                        <p class="empty">{{ table.empty }}</p>
+                    }
+                </section>
+            }
+        </div>
+    }
+</div>

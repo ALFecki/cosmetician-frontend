@@ -16,7 +16,14 @@
         }
         <nav class="catalog-tabs" aria-label="Разделы каталога">
             <a routerLink="/products" queryParamsHandling="preserve" [attr.aria-current]="bundlesOnly ? null : 'page'">Все товары</a>
-            <a routerLink="/bundles" queryParamsHandling="preserve" [attr.aria-current]="bundlesOnly ? 'page' : null">Наборы</a>
+            <a
+                routerLink="/bundles"
+                queryParamsHandling="preserve"
+                [attr.aria-current]="bundlesOnly ? 'page' : null"
+                [appAnalyticsImpression]="{ kind: 'content_view', context: 'bundle_tab' }"
+                (click)="analytics.track({ kind: 'content_click', context: 'bundle_tab' })"
+                >Наборы</a
+            >
         </nav>
     </header>
 }
@@ -122,7 +129,7 @@
                         <div class="product-bottom">
                             <div class="price-section" aria-live="polite">
                                 @if (product.isPriceHidden && !isPriceRevealed(product.id)) {
-                                    <button type="button" class="reveal-price" (click)="revealPrice(product.id)">Узнать цену</button>
+                                    <button type="button" class="reveal-price" (click)="revealPrice(product)">Узнать цену</button>
                                 } @else {
                                     <div
                                         class="price-revealed"

@@ -26,7 +26,7 @@
                 @if (device) {
                     <span class="sf-text-link">Нужна консультация</span>
                 } @else {
-                    <button type="button" class="sf-text-link" (click)="consultation.emit()">Нужна консультация</button>
+                    <button type="button" class="sf-text-link" (click)="trackClick(); consultation.emit()">Нужна консультация</button>
                 }
             </div>
         </div>
@@ -60,11 +60,11 @@
         @if (device) {
             <span class="sf-button" [ngStyle]="styles().button">{{ slide.buttonText }} <span aria-hidden="true">→</span></span>
         } @else if (catalogLink(); as link) {
-            <a class="sf-button" [routerLink]="link" [ngStyle]="styles().button"
+            <a class="sf-button" [routerLink]="link" (click)="trackClick()" [ngStyle]="styles().button"
                 >{{ slide.buttonText }} <span aria-hidden="true">→</span></a
             >
         } @else {
-            <a class="sf-button" [href]="slide.buttonLink" [ngStyle]="styles().button"
+            <a class="sf-button" [href]="slide.buttonLink" (click)="trackClick()" [ngStyle]="styles().button"
                 >{{ slide.buttonText }} <span aria-hidden="true">→</span></a
             >
         }

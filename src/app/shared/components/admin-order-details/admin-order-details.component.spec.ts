@@ -87,7 +87,10 @@ describe('Admin order details', () => {
             imports: [AdminOrderDetailsComponent, AdminOrdersComponent],
             providers: [
                 provideRouter([]),
-                { provide: ActivatedRoute, useValue: { paramMap: params, snapshot: { queryParams: {} } } },
+                {
+                    provide: ActivatedRoute,
+                    useValue: { paramMap: params, queryParamMap: of(convertToParamMap({})), snapshot: { queryParams: {} } },
+                },
                 { provide: OrderService, useValue: orderService },
                 { provide: PersonService, useValue: personService },
                 { provide: AuthService, useValue: { isAdmin: () => true } },

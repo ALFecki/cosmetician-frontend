@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, PLATFORM_ID, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, catchError, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
+import { AnalyticsImpressionDirective } from '../../shared/directives/analytics-impression.directive';
 import { Article, ArticleService } from '../../shared/services/article.service';
 import { ArticleContentComponent } from './article-content.component';
 
@@ -10,7 +11,7 @@ type ArticlePage = { kind: 'loading' | 'missing' | 'error' } | { kind: 'ready'; 
 
 @Component({
     selector: 'app-article',
-    imports: [AsyncPipe, RouterLink, ArticleContentComponent],
+    imports: [AsyncPipe, RouterLink, ArticleContentComponent, AnalyticsImpressionDirective],
     styleUrl: './articles.component.scss',
     template: `
         <div class="sf-container articles">
@@ -32,7 +33,10 @@ type ArticlePage = { kind: 'loading' | 'missing' | 'error' } | { kind: 'ready'; 
                             <h1>Не удалось загрузить статью</h1>
                         }
                         @case ('ready') {
-                            <app-article-content [article]="page.article" />
+                            <app-article-content
+                                [article]="page.article"
+                                [appAnalyticsImpression]="{ kind: 'content_view', context: 'article', entityId: page.article.id }"
+                            />
                         }
                     }
                 }
