@@ -1,4 +1,5 @@
 import { GuestCheckoutService } from '../../shared/services/guest-checkout.service';
+import { DeliveryZoneMapComponent } from '../../shared/components/delivery-zone-map/delivery-zone-map.component';
 import { PhoneAuthComponent } from '../../shared/components/phone-auth/phone-auth.component';
 import { CartItemInput, CartQuote, CheckoutDetails, CheckoutRequest } from '../../shared/models/checkout.model';
 import { LoginModalService } from '../../shared/services/login-modal.service';
@@ -32,7 +33,16 @@ import { getVariantLineTotal, getVariantPriceInfo, PriceInfo } from '../../share
     selector: 'app-order-confirmation',
     templateUrl: './order-confirmation.component.html',
     styleUrl: './order-confirmation.component.scss',
-    imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterModule, IconsModule, ImageUrlPipe, PhoneAuthComponent],
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        FormsModule,
+        RouterModule,
+        IconsModule,
+        ImageUrlPipe,
+        PhoneAuthComponent,
+        DeliveryZoneMapComponent,
+    ],
 })
 export class OrderConfirmationComponent implements OnInit, OnDestroy {
     confirmationForm: FormGroup;
