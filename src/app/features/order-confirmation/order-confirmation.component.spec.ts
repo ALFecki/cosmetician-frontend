@@ -37,6 +37,7 @@ describe('Checkout delivery contract', () => {
             new FormBuilder(),
             {
                 getLastNotCheckedOrder: () => of({ id: 'cart', totalPrice: 102, products: [] }),
+                getCourierLocalities: () => of(['Минск', 'Копище (Минский район)']),
                 update,
             } as unknown as OrderService,
             { checkout, flushPendingUpdates: () => Promise.resolve() } as unknown as CartService,
@@ -100,6 +101,28 @@ describe('Checkout delivery contract', () => {
         expect(update.calls.mostRecent().args[1].deliveryCost).toBe(10);
         component.promocodeDiscount = 20;
         expect(component.getTotalWithDeliveryAndPromotions()).toBe(92);
+    });
+    it('blocks shop courier in Vitebsk and accepts the same city for EuroPost courier', async () => {
+        validForm();
+        component.confirmationForm.get('deliveryMethod')!.setValue('standart');
+        component.confirmationForm.patchValue({ city: 'Витебск', street: 'Ленина', house: '4' });
+        await component.confirmOrder();
+        expect(component.confirmationForm.get('city')!.hasError('outsideCourierZone')).toBeTrue();
+        expect(update).not.toHaveBeenCalled();
+
+        component.confirmationForm.get('deliveryMethod')!.setValue('post');
+        component.selectPostPlacement(placements[0]);
+        component.confirmationForm.patchValue({ courierDelivery: true, city: 'Витебск', street: 'Ленина', house: '4' });
+        expect(component.confirmationForm.valid).toBeTrue();
+    });
+    it('requires a district for a saved suburb address and keeps its street', () => {
+        const form = component.confirmationForm;
+        form.patchValue({ deliveryMethod: 'standart', courierDelivery: false, city: 'д. Копище', street: 'Тестовая', house: '2' });
+        component.loadCourierLocalities();
+        expect(form.get('city')!.hasError('outsideCourierZone')).toBeTrue();
+        form.get('city')!.setValue('Копище (Минский район)');
+        expect(form.get('city')!.valid).toBeTrue();
+        expect(form.get('street')!.value).toBe('Тестовая');
     });
     it('immediately invalidates a selected ID when its text is edited', () => {
         component.confirmationForm.get('deliveryMethod')!.setValue('post');
@@ -191,7 +214,13 @@ describe('Rendered checkout EuroPost selection', () => {
                     provide: AuthService,
                     useValue: { getCurrentUser: () => of(null), getCurrentUserSync: () => null, isLoggedIn: () => true },
                 },
-                { provide: OrderService, useValue: { getLastNotCheckedOrder: () => of({ id: 'cart', totalPrice: 102, products: [] }) } },
+                {
+                    provide: OrderService,
+                    useValue: {
+                        getLastNotCheckedOrder: () => of({ id: 'cart', totalPrice: 102, products: [] }),
+                        getCourierLocalities: () => of(['Минск', 'Копище (Минский район)']),
+                    },
+                },
                 { provide: PostService, useValue: { getPostPlacements: () => response } },
                 { provide: CartService, useValue: {} },
                 { provide: PaymentService, useValue: {} },
@@ -204,6 +233,12 @@ describe('Rendered checkout EuroPost selection', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
+    });
+    it('offers only the courier area in the checkout locality picker', () => {
+        fixture.componentInstance.confirmationForm.get('deliveryMethod')!.setValue('standart');
+        fixture.detectChanges();
+        const select = fixture.nativeElement.querySelector('select#city') as HTMLSelectElement;
+        expect(Array.from(select.options, option => option.value)).toEqual(['', 'Минск', 'Копище (Минский район)']);
     });
     it('keeps the selected ID and closes the list after asynchronous loading and keyboard selection', fakeAsync(() => {
         fixture.componentInstance.confirmationForm.get('deliveryMethod')!.setValue('post');

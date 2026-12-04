@@ -23,6 +23,13 @@ export class OrderService extends DataService<OrderModel, CreateOrderSchema, Upd
         super(httpClient);
     }
 
+    getCourierLocalities(): Observable<string[]> {
+        return this.http.get<string[]>(`${environment.server_url}/checkout/courier-localities`, {
+            context: new HttpContext().set(SKIP_GLOBAL_LOADER, true),
+            timeout: 5000,
+        });
+    }
+
     quoteCart(request: QuoteRequest): Promise<CartQuote> {
         return firstValueFrom(this.http.post<CartQuote>(`${environment.server_url}/checkout/cart/quote`, request));
     }

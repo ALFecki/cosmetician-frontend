@@ -38,6 +38,9 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
     confirmationForm: FormGroup;
     phoneCheckout = false;
     checkoutQuote: CartQuote | null = null;
+    courierLocalities = ['Минск'];
+    courierLocalitiesLoading = false;
+    courierLocalitiesError = false;
     checkoutError: string | null = null;
     quoteLoading = false;
     private quoteVersion = 0;
@@ -134,7 +137,12 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
             this.confirmationForm.get('apartment')?.clearValidators();
             this.confirmationForm.get('apartment')?.setValue('');
             if (value === 'standart') {
-                this.confirmationForm.get('city')?.setValidators([Validators.required, Validators.minLength(2)]);
+                this.confirmationForm
+                    .get('city')
+                    ?.setValidators([
+                        Validators.required,
+                        control => (control.value && !this.matchCourierCity(control.value) ? { outsideCourierZone: true } : null),
+                    ]);
                 this.confirmationForm.get('street')?.setValidators([Validators.required, Validators.minLength(2)]);
                 this.confirmationForm.get('house')?.setValidators([Validators.required]);
                 this.confirmationForm.get('building')?.clearValidators();
@@ -165,7 +173,8 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
         });
 
         this.confirmationForm.get('courierDelivery')?.valueChanges.subscribe(value => {
-            if (this.confirmationForm.get('deliveryMethod')?.value === 'post' && value) {
+            if (this.confirmationForm.get('deliveryMethod')?.value !== 'post') return;
+            if (value) {
                 this.confirmationForm.get('city')?.setValidators([Validators.required, Validators.minLength(2)]);
                 this.confirmationForm.get('street')?.setValidators([Validators.required, Validators.minLength(2)]);
                 this.confirmationForm.get('house')?.setValidators([Validators.required]);
@@ -228,6 +237,7 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
     }
 
     async ngOnInit(): Promise<void> {
+        this.loadCourierLocalities();
         await this.authService.ready;
         this.phoneCheckout = this.authService.phoneCheckoutEnabled;
         if (this.phoneCheckout) {
@@ -302,8 +312,53 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
             apartment: details.address?.apartment || '',
             postalCode: details.address?.postalCode || '',
         });
+        this.updateCourierCity();
         this.savedPlacementId = details.postPlacementId;
         this.restorePlacement();
+    }
+
+    loadCourierLocalities(): void {
+        if (this.courierLocalitiesLoading) return;
+        this.courierLocalitiesLoading = true;
+        this.courierLocalitiesError = false;
+        this.subscriptions.add(
+            this.orderService.getCourierLocalities().subscribe({
+                next: localities => {
+                    if (Array.isArray(localities) && localities.length) {
+                        this.courierLocalities = localities;
+                        this.updateCourierCity();
+                    } else {
+                        this.courierLocalitiesError = true;
+                    }
+                    this.courierLocalitiesLoading = false;
+                },
+                error: () => {
+                    this.courierLocalitiesLoading = false;
+                    this.courierLocalitiesError = true;
+                },
+            }),
+        );
+    }
+
+    private matchCourierCity(value: string): string | undefined {
+        const normalize = (city: string) =>
+            city
+                .trim()
+                .toLowerCase()
+                .replace(/^(?:аг|г\.п|г|д|п)\.\s*/u, '')
+                .replace(/\s+/gu, ' ')
+                .replaceAll('ё', 'е');
+        const city = normalize(value);
+        if (city === 'мінск' || city === 'minsk') return 'Минск';
+        return this.courierLocalities.find(locality => normalize(locality) === city);
+    }
+
+    private updateCourierCity(): void {
+        if (this.confirmationForm.get('deliveryMethod')?.value !== 'standart') return;
+        const city = this.confirmationForm.get('city')!;
+        const match = this.matchCourierCity(city.value);
+        if (match && city.value !== match) city.setValue(match, { emitEvent: false });
+        city.updateValueAndValidity({ emitEvent: false });
     }
 
     private restorePlacement(): void {
@@ -688,6 +743,9 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
                 return 'Введите корректный почтовый индекс';
             }
             return 'Некорректный формат';
+        }
+        if (control.errors['outsideCourierZone']) {
+            return 'Для этого населённого пункта выберите Европочту.';
         }
         if (control.errors['invalidPostPlacement']) {
             return 'Выберите пункт выдачи из списка';
