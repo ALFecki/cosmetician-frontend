@@ -1,0 +1,18 @@
+<button type="button" class="map-toggle" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+    {{ expanded() ? 'Скрыть зону доставки' : 'Показать зону доставки' }}
+</button>
+@if (expanded()) {
+    <figure>
+        <img src="/delivery-zone.svg" width="460" height="360" alt="Минск, МКАД и зона в пределах 5 км от кольцевой дороги" />
+        <figcaption>
+            <p>Граница на карте справочная. Доступность курьера проверяется по населённому пункту при оформлении заказа.</p>
+            <div class="map-links">
+                <a href="/delivery-zone.svg" target="_blank" rel="noopener">Увеличить карту</a>
+                <span>
+                    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
+                    · <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a>
+                </span>
+            </div>
+        </figcaption>
+    </figure>
+}

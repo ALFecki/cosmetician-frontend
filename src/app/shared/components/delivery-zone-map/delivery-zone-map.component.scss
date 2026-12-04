@@ -1,0 +1,54 @@
+:host {
+    display: block;
+    margin-block: 4px 14px;
+}
+
+.map-toggle {
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--sf-line);
+    background: transparent;
+    color: var(--sf-rose);
+    font: inherit;
+    font-size: 13px;
+}
+
+.map-toggle:hover {
+    border-color: var(--sf-rose);
+}
+
+figure {
+    max-width: 460px;
+    margin: 8px 0 0;
+}
+
+img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--sf-line);
+}
+
+figcaption {
+    margin-top: 8px;
+    color: var(--sf-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+figcaption p {
+    margin-bottom: 4px;
+}
+
+.map-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+}
+
+a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
