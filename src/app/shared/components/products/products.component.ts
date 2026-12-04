@@ -18,8 +18,10 @@ import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/r
 import { NgbModal, NgbOffcanvas, NgbOffcanvasRef } from '@ng-bootstrap/ng-bootstrap';
 import { catchError, map, Observable, of, Subscription } from 'rxjs';
 import { IconsModule } from '../../base/icons/icons.module';
+import { AnalyticsImpressionDirective } from '../../directives/analytics-impression.directive';
 import { ProductModel } from '../../models/product.model';
 import { FilterProductSchema } from '../../schemas/product.schema';
+import { AnalyticsService } from '../../services/analytics.service';
 import { AuthService } from '../../services/auth.service';
 import { BrandService } from '../../services/brand.service';
 import { CategoryService } from '../../services/category.service';
@@ -47,17 +49,28 @@ import { ProductModalComponent } from '../product-modal/product-modal.component'
 @Component({
     selector: 'app-products',
     providers: [],
-    imports: [CommonModule, FormsModule, PaginationComponent, ProductFilterComponent, ImageUrlPipe, IconsModule, RouterLink],
+    imports: [
+        CommonModule,
+        FormsModule,
+        PaginationComponent,
+        ProductFilterComponent,
+        ImageUrlPipe,
+        IconsModule,
+        RouterLink,
+        AnalyticsImpressionDirective,
+    ],
     templateUrl: './products.component.html',
     styleUrl: './products.component.scss',
 })
 export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
+    protected readonly analytics = inject(AnalyticsService);
     protected readonly getBundleComparison = getBundleComparison;
 
     products$!: Observable<ProductModel[]>;
     @Input() categoryId: string | undefined;
     @Input() brandId: string | undefined;
     @Input() curatedProducts?: ProductModel[];
+    @Input() collectionId?: string;
     @Input() bundlesOnly = false;
     selectedProduct: ProductModel | null = null;
     protected readonly pageSizes = [12, 24, 48];
@@ -71,6 +84,7 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
     @ViewChild('mobileFilters') private mobileFilters!: TemplateRef<unknown>;
     private readonly destroyRef = inject(DestroyRef);
     private filterPanel?: NgbOffcanvasRef;
+    private reportedSearch?: string;
     private initialized = false;
     private productsRequest?: Subscription;
     private readonly brands = inject(BrandService);
@@ -138,7 +152,9 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
         return this.revealedPrices.has(productId);
     }
 
-    revealPrice(productId: string): void {
+    revealPrice(product: ProductModel): void {
+        this.analytics.trackProduct('price_reveal', product);
+        const productId = product.id;
         this.revealedPrices.add(productId);
 
         if (this.priceTimeouts.has(productId)) {
@@ -205,6 +221,10 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
                 sort: catalogSorts[this.sortBy],
             })
             .subscribe(data => {
+                if (this.filterOptions.title && this.filterOptions.title !== this.reportedSearch) {
+                    this.analytics.track({ kind: 'search_results', context: data.length ? 'found' : 'empty' });
+                }
+                this.reportedSearch = this.filterOptions.title;
                 this.setProducts(data.data);
                 this.totalItems$ = of(data.length);
             });
@@ -282,7 +302,20 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     onFilterChange(filters: FilterProductSchema): void {
-        this.updateQuery(catalogFilterQuery(filters));
+        const previous = catalogFilterQuery(this.filterOptions);
+        const next = catalogFilterQuery(filters);
+        const groups = [
+            ['brand', ['brand']],
+            ['category', ['category']],
+            ['price', ['minPrice', 'maxPrice']],
+            ['other', ['scope', 'minVolume', 'maxVolume', 'promo']],
+        ] as const;
+        for (const [context, fields] of groups) {
+            if (fields.some(field => JSON.stringify(previous[field]) !== JSON.stringify(next[field]))) {
+                this.analytics.track({ kind: 'filter_used', context });
+            }
+        }
+        this.updateQuery(next);
         this.filterPanel?.close();
     }
 
@@ -305,6 +338,8 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     openProductDetails(product: ProductModel) {
+        this.trackCollectionClick();
+
         const isMobile = window.innerWidth < 768;
 
         if (isMobile) {
@@ -325,7 +360,13 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
         if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
             event.preventDefault();
             this.openProductDetails(product);
+        } else {
+            this.trackCollectionClick();
         }
+    }
+
+    private trackCollectionClick(): void {
+        if (this.collectionId) this.analytics.track({ kind: 'content_click', context: 'collection', entityId: this.collectionId });
     }
 
     async addToCart(product: ProductModel | null) {

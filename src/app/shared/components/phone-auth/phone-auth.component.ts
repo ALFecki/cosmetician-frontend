@@ -1,8 +1,9 @@
-import { Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, inject, Input, OnChanges, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PhoneChallenge } from '../../models/checkout.model';
 import { LoginResponse } from '../../models/login.interface';
+import { AnalyticsService } from '../../services/analytics.service';
 import { AuthService } from '../../services/auth.service';
 import { GuestCheckoutService } from '../../services/guest-checkout.service';
 import { apiMessage } from '../../utils/api-message';
@@ -14,7 +15,9 @@ import { apiMessage } from '../../utils/api-message';
     styleUrl: './phone-auth.component.scss',
 })
 export class PhoneAuthComponent implements OnChanges, OnInit, OnDestroy {
+    private readonly analytics = inject(AnalyticsService);
     @Input() purpose: 'login' | 'link' = 'login';
+    @Input() trackCheckout = false;
     @Output() authenticated = new EventEmitter<LoginResponse>();
     @Output() emailLogin = new EventEmitter<void>();
     @ViewChild('codeInput') codeInput?: ElementRef<HTMLInputElement>;
@@ -72,9 +75,11 @@ export class PhoneAuthComponent implements OnChanges, OnInit, OnDestroy {
         this.busy = true;
         this.error = null;
         const purpose = this.purpose;
+        const resent = this.step === 'code';
         try {
             const challenge = await this.authService.startPhone(phone, purpose);
             if (!this.alive || this.purpose !== purpose) return;
+            if (this.trackCheckout) this.analytics.track({ kind: resent ? 'sms_resent' : 'sms_requested' });
             this.challenge = challenge;
             this.form.controls.phone.setValue(phone);
             this.form.controls.code.reset();
@@ -109,6 +114,7 @@ export class PhoneAuthComponent implements OnChanges, OnInit, OnDestroy {
         try {
             const response = await this.authService.verifyPhone(challenge, this.form.controls.code.value);
             if (!this.alive || this.challenge !== challenge) return;
+            if (this.trackCheckout) this.analytics.track({ kind: 'sms_verified' });
             if ('registrationRequired' in response) {
                 const guest = await this.guestCheckout.restore().catch(() => null);
                 if (!this.alive || this.challenge !== challenge) return;

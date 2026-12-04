@@ -219,3 +219,34 @@
         }
     }
 }
+
+.analytics-settings summary {
+    cursor: pointer;
+}
+.analytics-settings-content {
+    margin-top: 8px;
+    p {
+        font-size: 12px;
+        margin: 0 0 8px;
+    }
+}
+.analytics-notice {
+    position: fixed;
+    z-index: 1031;
+    left: 16px;
+    bottom: 16px;
+    width: min(440px, calc(100vw - 32px));
+    background: var(--sf-paper, #fff);
+    border: 1px solid var(--sf-line);
+    color: var(--sf-ink, #252525);
+    font-size: 13px;
+    padding: 14px 16px;
+    p {
+        margin: 0 0 10px;
+    }
+}
+.analytics-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}

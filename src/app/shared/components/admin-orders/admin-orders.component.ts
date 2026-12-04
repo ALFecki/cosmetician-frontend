@@ -2,13 +2,14 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit, TemplateRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgbDropdownModule, NgbModal } from '@ng-bootstrap/ng-bootstrap';
-import { catchError, debounceTime, of, Subject, switchMap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, filter, map, of, Subject, switchMap } from 'rxjs';
 import { IconsModule } from '../../base/icons/icons.module';
 import { AdminOrderListItem, AdminOrderSort, OrderMinimalModel } from '../../models/order.model';
 import { OrderService } from '../../services/order.service';
 import { ToastService } from '../../services/toast.service';
+import { AnalyticsPeriod, formatAnalyticsDate, parseAnalyticsPeriod } from '../../utils/analytics-period';
 import { AdminOrderDetailsComponent } from '../admin-order-details/admin-order-details.component';
 import { adminOrderStatuses, adminOrderStatusLabel, adminOrderPaymentLabel } from '../admin-order-details/admin-order-status';
 import { AdminPaginationComponent, adminPageSize } from '../admin-pagination/admin-pagination.component';
@@ -33,6 +34,8 @@ export class AdminOrdersComponent implements OnInit {
     private readonly orderService = inject(OrderService);
     private readonly toastService = inject(ToastService);
     private readonly modalService = inject(NgbModal);
+    private readonly route = inject(ActivatedRoute);
+    private readonly router = inject(Router);
     private readonly reload = new Subject<void>();
 
     readonly search = new FormControl('', { nonNullable: true });
@@ -40,11 +43,13 @@ export class AdminOrdersComponent implements OnInit {
     readonly statusOptions = adminOrderStatuses;
     readonly statusLabel = adminOrderStatusLabel;
     readonly paymentStatusLabel = adminOrderPaymentLabel;
+    readonly formatDate = formatAnalyticsDate;
 
     orders: AdminOrderListItem[] = [];
     total = 0;
     page = 1;
     status = '';
+    period: AnalyticsPeriod | null = null;
     sort: AdminOrderSort = 'newest';
     loading = true;
     error = false;
@@ -64,6 +69,7 @@ export class AdminOrdersComponent implements OnInit {
                             status: this.status,
                             q: this.search.value.trim(),
                             sort: this.sort,
+                            ...this.period,
                         })
                         .pipe(catchError(() => of(null)));
                 }),
@@ -87,7 +93,26 @@ export class AdminOrdersComponent implements OnInit {
     }
 
     ngOnInit(): void {
-        this.loadOrders();
+        this.route.queryParamMap
+            .pipe(
+                filter(query => query.get('section') === 'orders' || !this.route.routeConfig),
+                map(query => ({
+                    status: this.statusOptions.find(option => option.value === query.get('status'))?.value ?? '',
+                    period: parseAnalyticsPeriod(query.get('from'), query.get('to')),
+                })),
+                distinctUntilChanged(
+                    (first, second) =>
+                        first.status === second.status &&
+                        first.period?.from === second.period?.from &&
+                        first.period?.to === second.period?.to,
+                ),
+                takeUntilDestroyed(this.destroyRef),
+            )
+            .subscribe(({ status, period }) => {
+                this.status = status;
+                this.period = period;
+                this.goToPage(1);
+            });
     }
 
     loadOrders(): void {
@@ -100,7 +125,23 @@ export class AdminOrdersComponent implements OnInit {
     }
 
     setStatus(status: string): void {
+        this.setFilters(status, this.period);
+    }
+
+    removePeriod(): void {
+        this.setFilters(this.status, null);
+    }
+
+    private setFilters(status: string, period: AnalyticsPeriod | null): void {
+        if (this.route.routeConfig && (status !== this.status || period !== this.period)) {
+            void this.router.navigate([], {
+                relativeTo: this.route,
+                queryParams: { section: 'orders', status: status || null, ...period },
+            });
+            return;
+        }
         this.status = status;
+        this.period = period;
         this.goToPage(1);
     }
 
@@ -111,7 +152,7 @@ export class AdminOrdersComponent implements OnInit {
 
     clearFilters(): void {
         this.search.setValue('', { emitEvent: false });
-        this.setStatus('');
+        this.setFilters('', null);
     }
 
     openDetails(id: string, content: TemplateRef<unknown>): void {

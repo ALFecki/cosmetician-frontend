@@ -1,10 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy } from '@angular/core';
+import { Component, inject, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { IconsModule } from '../../base/icons/icons.module';
+import { AnalyticsImpressionDirective } from '../../directives/analytics-impression.directive';
 import { CountryModel } from '../../models/country.model';
 import { ProductModel, ProductVariantModel } from '../../models/product.model';
+import { AnalyticsService } from '../../services/analytics.service';
 import { AuthService } from '../../services/auth.service';
 import { CartService } from '../../services/cart.service';
 import { LoginModalService } from '../../services/login-modal.service';
@@ -17,12 +19,13 @@ import { BundleItemsComponent } from '../bundle-items/bundle-items.component';
 
 @Component({
     selector: 'app-product-modal',
-    imports: [CommonModule, IconsModule, ImageUrlPipe, BundleItemsComponent, BundleComparisonComponent],
+    imports: [CommonModule, IconsModule, ImageUrlPipe, BundleItemsComponent, BundleComparisonComponent, AnalyticsImpressionDirective],
     templateUrl: './product-modal.component.html',
     styleUrl: './product-modal.component.scss',
     host: { '[class.storefront-presentation]': 'isStorefront' },
 })
 export class ProductModalComponent implements OnDestroy {
+    private readonly analytics = inject(AnalyticsService);
     protected readonly getBundleComparison = getBundleComparison;
 
     selectedProduct: ProductModel | null = null;
@@ -93,6 +96,7 @@ export class ProductModalComponent implements OnDestroy {
     }
 
     revealPrice(): void {
+        if (this.isStorefront && this.selectedProduct) this.analytics.trackProduct('price_reveal', this.selectedProduct);
         this.isPriceRevealed = true;
 
         if (this.priceTimeout) {

@@ -8,6 +8,7 @@ import { FooterComponent } from './shared/components/footer/footer.component';
 import { LoaderComponent } from './shared/components/loader/loader.component';
 import { NavbarComponent } from './shared/components/navbar/navbar.component';
 import { ToastComponent } from './shared/components/toast/toast.component';
+import { AnalyticsService } from './shared/services/analytics.service';
 import { AuthService } from './shared/services/auth.service';
 import { MaintenanceService } from './shared/services/maintenance.service';
 import { AuthInterceptor } from './shared/utils/auth.interceptor';
@@ -41,9 +42,11 @@ export class AppComponent {
         private authService: AuthService,
         private viewportScroller: ViewportScroller,
         @Inject(PLATFORM_ID) private platformId: object,
+        private analytics: AnalyticsService,
     ) {
         this.router.events.pipe(filter(event => event instanceof NavigationEnd)).subscribe(() => {
             if (isPlatformBrowser(this.platformId)) {
+                this.analytics.pageOpened();
                 setTimeout(() => {
                     const fragment = this.router.parseUrl(this.router.url).fragment;
                     if (fragment) {

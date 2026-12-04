@@ -23,6 +23,8 @@
             @for (slide of slides; track slide.id; let i = $index) {
                 <div
                     class="carousel-item"
+                    [appAnalyticsImpression]="{ kind: 'content_view', context: 'banner', entityId: slide.id }"
+                    [appAnalyticsImpressionEnabled]="i === currentIndex"
                     [class.intro-slide]="slide.id === homeBannerId"
                     [class.active]="i === currentIndex"
                     [attr.aria-hidden]="i !== currentIndex"

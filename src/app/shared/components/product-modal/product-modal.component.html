@@ -1,6 +1,16 @@
 <div class="modal-header">
     <div class="modal-header-content">
-        <h4 class="modal-title">{{ selectedProduct?.fullTitle ? selectedProduct?.fullTitle : selectedProduct?.title }}</h4>
+        <h4
+            class="modal-title"
+            [appAnalyticsImpression]="{
+                kind: 'product_view',
+                context: selectedProduct?.isManagedBundle ? 'bundle' : 'product',
+                entityId: selectedProduct?.id ?? '',
+            }"
+            [appAnalyticsImpressionEnabled]="!!selectedProduct && isStorefront"
+        >
+            {{ selectedProduct?.fullTitle ? selectedProduct?.fullTitle : selectedProduct?.title }}
+        </h4>
         @if (selectedProduct?.isPriceHidden && !isPriceRevealed) {
             <div class="modal-price">
                 <button class="btn btn-outline-primary btn-sm" (click)="revealPrice()">

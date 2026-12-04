@@ -2,11 +2,12 @@ import { AdminPaginationComponent, adminPageSize } from '../admin-pagination/adm
 import { CommonModule } from '@angular/common';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { Component, HostListener, inject, OnInit, TemplateRef, ViewChild } from '@angular/core';
+import { Component, DestroyRef, HostListener, inject, OnInit, TemplateRef, ViewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
-import { Observable, catchError, forkJoin, of, tap } from 'rxjs';
+import { Observable, catchError, forkJoin, of, skip, tap } from 'rxjs';
 import { IconsModule } from '../../base/icons/icons.module';
 import { ProductModel, ProductVariantModel } from '../../models/product.model';
 import { FilterBrandSchema } from '../../schemas/brand.schema';
@@ -28,6 +29,7 @@ import { PromotionService } from '../../services/promotion.service';
 import { StatisticsService } from '../../services/statistics.service';
 import { ToastService } from '../../services/toast.service';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
+import { AdminAnalyticsComponent } from '../admin-analytics/admin-analytics.component';
 import { AdminArticlesComponent } from '../admin-articles/admin-articles.component';
 import { AdminBannersComponent } from '../admin-banners/admin-banners.component';
 import { AdminBundlesComponent } from '../admin-bundles/admin-bundles.component';
@@ -84,6 +86,7 @@ interface ModelConfig {
         FormsModule,
         ReactiveFormsModule,
         StatisticsComponent,
+        AdminAnalyticsComponent,
         AdminArticlesComponent,
         AdminBannersComponent,
         AdminBundlesComponent,
@@ -120,6 +123,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
             title: 'Магазин',
             items: [
                 { key: 'orders', title: 'Заказы', icon: 'bag-check' },
+                { key: 'analytics', title: 'Аналитика', icon: 'cash-stack' },
                 { key: 'users', title: 'Клиенты', icon: 'person' },
             ],
         },
@@ -165,6 +169,8 @@ export class AdminPanelSwitcherComponent implements OnInit {
     compact = false;
     currentModel = 'products';
     private readonly route = inject(ActivatedRoute, { optional: true });
+    private readonly router = inject(Router, { optional: true });
+    private readonly destroyRef = inject(DestroyRef);
     legacyPromotions = false;
     currentModelData: any[] = [];
     filteredData: any[] = [];
@@ -222,15 +228,29 @@ export class AdminPanelSwitcherComponent implements OnInit {
     ) {}
 
     ngOnInit(): void {
-        if (this.route?.snapshot.queryParamMap.get('section') === 'orders') {
-            this.currentModel = 'orders';
-        }
         this.setupModelConfigs();
         this.setupVariantForm();
         this.availableModels = Object.keys(this.modelConfigs).map(key => ({
             key,
             title: this.modelConfigs[key].title,
         }));
+
+        const route = this.route;
+        if (route?.routeConfig) {
+            let acceptedQuery = route.snapshot.queryParams;
+            this.currentModel = this.routeSection(acceptedQuery['section']);
+            route.queryParams.pipe(skip(1), takeUntilDestroyed(this.destroyRef)).subscribe(query => {
+                const model = this.routeSection(query['section']);
+                if (model !== this.currentModel) {
+                    if (!this.closeEditor()) {
+                        void this.router?.navigate([], { relativeTo: route, queryParams: acceptedQuery, replaceUrl: true });
+                        return;
+                    }
+                    this.activateModel(model);
+                }
+                acceptedQuery = query;
+            });
+        }
 
         if (this.hasList) this.loadData();
         this.loadMaintenanceStatus();
@@ -632,6 +652,7 @@ export class AdminPanelSwitcherComponent implements OnInit {
     }
 
     getCurrentModelTitle(): string {
+        if (this.currentModel === 'analytics') return 'Аналитика';
         if (this.currentModel === 'articles') return 'Статьи';
         if (this.currentModel === 'bundles') return 'Наборы';
         if (this.currentModel === 'collections') return 'Подборки';
@@ -649,7 +670,9 @@ export class AdminPanelSwitcherComponent implements OnInit {
 
     get hasList(): boolean {
         return (
-            !['statistics', 'orders', 'settings', 'articles', 'bundles', 'collections', 'banners'].includes(this.currentModel) &&
+            !['analytics', 'statistics', 'orders', 'settings', 'articles', 'bundles', 'collections', 'banners'].includes(
+                this.currentModel,
+            ) &&
             (this.currentModel !== 'promotions' || this.legacyPromotions)
         );
     }
@@ -767,6 +790,26 @@ export class AdminPanelSwitcherComponent implements OnInit {
 
     switchModel(modelKey: string) {
         if (this.currentModel === modelKey || !this.closeEditor()) return;
+        this.activateModel(modelKey);
+        if (this.route?.routeConfig) {
+            void this.router?.navigate([], {
+                relativeTo: this.route,
+                queryParams: { section: modelKey === 'products' ? null : modelKey },
+            });
+        }
+    }
+
+    private routeSection(key: unknown): string {
+        if (
+            typeof key === 'string' &&
+            (Object.hasOwn(this.modelConfigs, key) || this.navigation.some(group => group.items.some(item => item.key === key)))
+        ) {
+            return key;
+        }
+        return 'products';
+    }
+
+    private activateModel(modelKey: string): void {
         this.currentModel = modelKey;
         this.legacyPromotions = false;
         this.searchText = '';

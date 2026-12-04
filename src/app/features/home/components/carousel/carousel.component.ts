@@ -2,6 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { Component, inject, OnDestroy, OnInit, output, PLATFORM_ID } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { BannerSlideComponent } from '../../../../shared/components/banner-slide/banner-slide.component';
+import { AnalyticsImpressionDirective } from '../../../../shared/directives/analytics-impression.directive';
 import { BannerModel, homeBannerId } from '../../../../shared/models/banner.model';
 import { BannerService } from '../../../../shared/services/banner.service';
 import { ImageUrlPipe } from '../../../../shared/utils/image-url.pipe';
@@ -10,7 +11,7 @@ import { ImageUrlPipe } from '../../../../shared/utils/image-url.pipe';
     selector: 'app-carousel',
     templateUrl: './carousel.component.html',
     styleUrls: ['./carousel.component.scss'],
-    imports: [BannerSlideComponent, ImageUrlPipe],
+    imports: [BannerSlideComponent, ImageUrlPipe, AnalyticsImpressionDirective],
 })
 export class CarouselComponent implements OnInit, OnDestroy {
     readonly consultation = output<void>();

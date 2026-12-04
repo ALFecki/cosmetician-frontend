@@ -4,8 +4,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { catchError, distinctUntilChanged, filter, map, of, switchMap } from 'rxjs';
 import { IconsModule } from '../../base/icons/icons.module';
+import { AnalyticsImpressionDirective } from '../../directives/analytics-impression.directive';
 import { ProductModel, ProductVariantModel } from '../../models/product.model';
 import { PromotionModel } from '../../models/promotion.model';
+import { AnalyticsService } from '../../services/analytics.service';
 import { AuthService } from '../../services/auth.service';
 import { CartService } from '../../services/cart.service';
 import { LoginModalService } from '../../services/login-modal.service';
@@ -29,11 +31,13 @@ import { PromotionBadgeComponent } from '../promotion-badge/promotion-badge.comp
         ImageUrlPipe,
         BundleItemsComponent,
         BundleComparisonComponent,
+        AnalyticsImpressionDirective,
     ],
     templateUrl: './product-card.component.html',
     styleUrl: './product-card.component.scss',
 })
 export class ProductCardComponent implements OnInit, OnDestroy {
+    protected readonly analytics = inject(AnalyticsService);
     protected readonly getBundleComparison = getBundleComparison;
     private readonly destroyRef = inject(DestroyRef);
 
@@ -149,6 +153,7 @@ export class ProductCardComponent implements OnInit, OnDestroy {
     }
 
     revealPrice(): void {
+        this.analytics.trackProduct('price_reveal', this.product);
         this.isPriceRevealed = true;
         this.clearPriceTimeout();
 
