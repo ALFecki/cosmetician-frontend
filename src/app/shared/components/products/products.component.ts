@@ -30,6 +30,7 @@ import { CartService } from '../../services/cart.service';
 import { LoginModalService } from '../../services/login-modal.service';
 import { ProductService } from '../../services/product.service';
 import { getBundleComparison } from '../../utils/bundle.utils';
+import { StorefrontImageDirective } from '../../directives/storefront-image.directive';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
 import { getVariantPriceInfo, PriceInfo } from '../../utils/promotion.utils';
 import { PaginationComponent } from '../pagination/pagination.component';
@@ -55,6 +56,7 @@ import { ProductModalComponent } from '../product-modal/product-modal.component'
         PaginationComponent,
         ProductFilterComponent,
         ImageUrlPipe,
+        StorefrontImageDirective,
         IconsModule,
         RouterLink,
         AnalyticsImpressionDirective,
@@ -406,23 +408,6 @@ export class ProductsComponent implements OnInit, OnChanges, OnDestroy {
 
     trackByProductId(index: number, product: ProductModel): string {
         return product.id;
-    }
-
-    onImageLoad(event: Event): void {
-        const img = event.target as HTMLImageElement;
-        const container = img.closest('.card-image-container');
-        if (container) {
-            container.classList.remove('loading');
-        }
-    }
-
-    onImageError(event: Event): void {
-        const img = event.target as HTMLImageElement;
-        img.src = 'assets/images/placeholder-product.jpg';
-        const container = img.closest('.card-image-container');
-        if (container) {
-            container.classList.remove('loading');
-        }
     }
 
     getProductPriceInfo(product: ProductModel): PriceInfo {

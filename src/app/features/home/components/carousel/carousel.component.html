@@ -11,10 +11,11 @@
         <div class="carousel-background" aria-hidden="true">
             @for (slide of slides; track slide.id; let i = $index) {
                 @if (slide.id !== homeBannerId) {
+                    @let preview = visitedSlides.has(i) && rendition(slide.image | imageUrl, 48);
                     <div
                         class="background-slide"
                         [class.active]="i === currentIndex"
-                        [style.background-image]="'url(' + (slide.image | imageUrl) + ')'"
+                        [style.background-image]="preview ? 'url(' + preview + ')' : null"
                     ></div>
                 }
             }
@@ -32,7 +33,9 @@
                     role="group"
                     [attr.aria-label]="i + 1 + ' из ' + slideCount"
                 >
-                    <app-banner-slide [banner]="slide" [first]="i === 0" (consultation)="consultation.emit()" />
+                    @if (visitedSlides.has(i)) {
+                        <app-banner-slide [banner]="slide" [first]="i === 0" (consultation)="consultation.emit()" />
+                    }
                 </div>
             }
         </div>

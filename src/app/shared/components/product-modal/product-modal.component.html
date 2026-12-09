@@ -44,7 +44,13 @@
 </div>
 <div class="modal-body">
     <div class="product-top-section">
-        <img [src]="selectedProduct?.image | imageUrl" class="modal-product-image" [alt]="selectedProduct?.title" />
+        <img
+            [appStorefrontImage]="selectedProduct?.image | imageUrl"
+            imageSizes="(max-width: 768px) 100vw, 420px"
+            imagePlaceholder="assets/images/products/no-image.png"
+            class="modal-product-image"
+            [alt]="selectedProduct?.title"
+        />
 
         <div class="product-details-side">
             @if (!selectedProduct?.isManagedBundle && selectedProduct?.variants && selectedProduct!.variants.length > 1) {

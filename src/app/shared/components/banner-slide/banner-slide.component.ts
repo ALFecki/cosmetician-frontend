@@ -1,6 +1,7 @@
 import { NgStyle, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { StorefrontImageDirective } from '../../directives/storefront-image.directive';
 import { BannerModel, BannerTextStyle, homeBannerId } from '../../models/banner.model';
 import { AnalyticsService } from '../../services/analytics.service';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
@@ -18,7 +19,7 @@ function textStyle(style?: BannerTextStyle) {
     selector: 'app-banner-slide',
     templateUrl: './banner-slide.component.html',
     styleUrl: './banner-slide.component.scss',
-    imports: [NgStyle, NgTemplateOutlet, RouterLink, ImageUrlPipe],
+    imports: [NgStyle, NgTemplateOutlet, RouterLink, ImageUrlPipe, StorefrontImageDirective],
     host: { '[class.banner-preview]': '!!previewDevice()' },
     changeDetection: ChangeDetectionStrategy.OnPush,
 })

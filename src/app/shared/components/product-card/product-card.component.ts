@@ -13,6 +13,7 @@ import { CartService } from '../../services/cart.service';
 import { LoginModalService } from '../../services/login-modal.service';
 import { ProductService } from '../../services/product.service';
 import { getBundleComparison } from '../../utils/bundle.utils';
+import { StorefrontImageDirective } from '../../directives/storefront-image.directive';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
 import { getVariantPriceInfo, PriceInfo } from '../../utils/promotion.utils';
 import { BundleComparisonComponent } from '../bundle-items/bundle-comparison.component';
@@ -29,6 +30,7 @@ import { PromotionBadgeComponent } from '../promotion-badge/promotion-badge.comp
         PromotionBadgeComponent,
         IconsModule,
         ImageUrlPipe,
+        StorefrontImageDirective,
         BundleItemsComponent,
         BundleComparisonComponent,
         AnalyticsImpressionDirective,

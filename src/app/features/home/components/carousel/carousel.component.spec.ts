@@ -37,12 +37,42 @@ describe('Published homepage banners', () => {
         const element: HTMLElement = fixture.nativeElement;
         expect(element.querySelector('h2')?.textContent).toBe(slide.title);
         expect(element.querySelector('a')?.getAttribute('href')).toBe('/products');
-        expect(element.querySelector('img')?.getAttribute('src')).toBe(`${environment.server_url}/images/banner.png`);
+        expect(element.querySelector('img')?.getAttribute('src')).toBe(
+            `${environment.server_url}/images/renditions-v1/480/banner.png.webp`,
+        );
         expect(element.querySelector<HTMLElement>('.background-slide')?.style.backgroundImage).toContain(
-            `${environment.server_url}/images/banner.png`,
+            `${environment.server_url}/images/renditions-v1/48/banner.png.webp`,
         );
         expect(element.querySelector('.carousel-control')).toBeNull();
         expect(element.querySelector('.carousel-indicators')).toBeNull();
+    });
+
+    it('requests image variants only for banners that the visitor has opened', () => {
+        http.expectOne(`${environment.server_url}/banner?home=true`).flush({
+            status: 'success',
+            length: 2,
+            data: [slide, { ...slide, id: 'later', image: '/images/later.webp' }],
+        });
+        fixture.detectChanges();
+        const element: HTMLElement = fixture.nativeElement;
+        expect(element.querySelectorAll('.carousel-item img').length).toBe(1);
+        expect(element.querySelector('.carousel-item img')?.getAttribute('srcset')).toContain('/renditions-v1/480/banner.png.webp');
+        expect(element.querySelectorAll<HTMLElement>('.background-slide')[1].style.backgroundImage).toBe('');
+        element.querySelector<HTMLButtonElement>('.carousel-control-next')!.click();
+        fixture.detectChanges();
+        expect(element.querySelector('.carousel-item.active img')?.getAttribute('srcset')).toContain('/renditions-v1/480/later.webp.webp');
+        expect(element.querySelectorAll('.carousel-item img').length).toBe(2);
+    });
+
+    it('restores the original when a responsive file is unavailable', () => {
+        http.expectOne(`${environment.server_url}/banner?home=true`).flush({ status: 'success', data: [slide], length: 1 });
+        fixture.detectChanges();
+        const image: HTMLImageElement = fixture.nativeElement.querySelector('.carousel-item img');
+        expect(image.getAttribute('srcset')).not.toBeNull();
+        image.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(image.getAttribute('srcset')).toBeNull();
+        expect(image.getAttribute('src')).toBe(`${environment.server_url}/images/banner.png`);
     });
 
     it('applies the published text styling to the corresponding banner fields', () => {
