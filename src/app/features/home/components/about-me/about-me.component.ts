@@ -2,13 +2,12 @@ import { Component, Input } from '@angular/core';
 import { IconsModule } from '../../../../shared/base/icons/icons.module';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { StorefrontImageDirective } from '../../../../shared/directives/storefront-image.directive';
 
 @Component({
     selector: 'app-about-me',
     templateUrl: './about-me.component.html',
     styleUrl: './about-me.component.scss',
-    imports: [CommonModule, RouterModule, IconsModule, StorefrontImageDirective],
+    imports: [CommonModule, RouterModule, IconsModule],
 })
 export class AboutMeComponent {
     @Input() fullStory = false;

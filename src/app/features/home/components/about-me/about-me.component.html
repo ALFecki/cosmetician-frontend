@@ -1,11 +1,6 @@
 <section class="sf-container owner-section" id="about">
     <div class="owner-portrait">
-        <img
-            [appStorefrontImage]="ownerInfo.mainPhoto"
-            imageSizes="(max-width: 700px) 100vw, 520px"
-            [alt]="ownerInfo.name"
-            loading="lazy"
-        /><span>{{ ownerInfo.name }}</span>
+        <img [src]="ownerInfo.mainPhoto" [alt]="ownerInfo.name" loading="lazy" /><span>{{ ownerInfo.name }}</span>
     </div>
     <div class="owner-copy">
         <p class="sf-eyebrow">За SkViDerm стоит человек</p>

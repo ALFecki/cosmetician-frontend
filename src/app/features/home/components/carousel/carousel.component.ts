@@ -2,7 +2,6 @@ import { isPlatformBrowser } from '@angular/common';
 import { Component, inject, OnDestroy, OnInit, output, PLATFORM_ID } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { BannerSlideComponent } from '../../../../shared/components/banner-slide/banner-slide.component';
-import { storefrontRendition } from '../../../../shared/directives/storefront-image.directive';
 import { AnalyticsImpressionDirective } from '../../../../shared/directives/analytics-impression.directive';
 import { BannerModel, homeBannerId } from '../../../../shared/models/banner.model';
 import { BannerService } from '../../../../shared/services/banner.service';
@@ -25,8 +24,6 @@ export class CarouselComponent implements OnInit, OnDestroy {
     constructor(private bannerService: BannerService) {}
 
     currentIndex = 0;
-    protected visitedSlides = new Set([0]);
-    protected readonly rendition = storefrontRendition;
     private touchStartX = 0;
     private touchStartY = 0;
     get slideCount(): number {
@@ -63,7 +60,6 @@ export class CarouselComponent implements OnInit, OnDestroy {
                 this.slides = response.data;
                 this.loading = false;
                 this.currentIndex = 0;
-                this.visitedSlides = new Set([0]);
                 this.startAutoSlide();
             },
             error: () => {
@@ -96,11 +92,11 @@ export class CarouselComponent implements OnInit, OnDestroy {
     }
 
     prevSlide() {
-        this.goToSlide(this.currentIndex === 0 ? this.slideCount - 1 : this.currentIndex - 1);
+        this.currentIndex = this.currentIndex === 0 ? this.slideCount - 1 : this.currentIndex - 1;
     }
 
     nextSlide() {
-        this.goToSlide(this.currentIndex === this.slideCount - 1 ? 0 : this.currentIndex + 1);
+        this.currentIndex = this.currentIndex === this.slideCount - 1 ? 0 : this.currentIndex + 1;
     }
 
     getPreviousIndex(): number {
@@ -108,9 +104,7 @@ export class CarouselComponent implements OnInit, OnDestroy {
     }
 
     goToSlide(index: number) {
-        if (index < 0 || index >= this.slideCount) return;
-        this.currentIndex = index;
-        this.visitedSlides.add(index);
+        if (index >= 0 && index < this.slideCount) this.currentIndex = index;
     }
 
     pauseCarousel() {
