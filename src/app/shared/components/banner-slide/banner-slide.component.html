@@ -32,7 +32,10 @@
         </div>
         <div class="hero-image">
             <img
-                [src]="image"
+                [appStorefrontImage]="image"
+                [imageOptimized]="!device"
+                [imagePreview]="!device"
+                imageSizes="(max-width: 700px) 100vw, (max-width: 1280px) 50vw, 640px"
                 alt=""
                 width="1200"
                 height="800"
@@ -45,7 +48,15 @@
         @if (device) {
             <div class="preview-background" aria-hidden="true" [style.background-image]="'url(' + image + ')'"></div>
         }
-        <img class="slide-image" [src]="image" [alt]="slide.title" />
+        <img
+            class="slide-image"
+            [appStorefrontImage]="image"
+            [imageOptimized]="!device"
+            [imagePreview]="!device"
+            imageSizes="(max-width: 700px) 100vw, (max-width: 1280px) 50vw, 640px"
+            [alt]="slide.title"
+            [attr.fetchpriority]="!device && first() ? 'high' : null"
+        />
         <div class="slide-content">
             <p class="sf-eyebrow">Внимание к вашему уходу</p>
             <h2 [ngStyle]="styles().title">{{ slide.title }}</h2>
