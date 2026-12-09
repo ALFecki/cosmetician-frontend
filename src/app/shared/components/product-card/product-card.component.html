@@ -59,22 +59,7 @@
         >
             <div class="row g-4 align-items-start">
                 <div class="col-lg-5 d-flex align-items-center justify-content-center">
-                    <a
-                        class="product-image-original"
-                        [href]="product.image | imageUrl"
-                        target="_blank"
-                        rel="noopener"
-                        aria-label="Открыть оригинал фотографии"
-                        title="Открыть оригинал фотографии"
-                    >
-                        <img
-                            [appStorefrontImage]="product.image | imageUrl"
-                            imageSizes="(max-width: 768px) 100vw, 480px"
-                            imagePlaceholder="assets/images/products/no-image.png"
-                            [alt]="product.title"
-                            class="product-main-image"
-                        />
-                    </a>
+                    <img [src]="product.image | imageUrl" [alt]="product.title" class="product-main-image" loading="lazy" />
                 </div>
                 <div class="col-lg-4">
                     <div class="product-info-section">

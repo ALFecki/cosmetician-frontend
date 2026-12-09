@@ -8,7 +8,6 @@ import { ProductModel, ProductVariantModel } from '../../models/product.model';
 import { AnalyticsService } from '../../services/analytics.service';
 import { ProductService } from '../../services/product.service';
 import { getBundleComparison } from '../../utils/bundle.utils';
-import { StorefrontImageDirective } from '../../directives/storefront-image.directive';
 import { ImageUrlPipe } from '../../utils/image-url.pipe';
 import { getVariantPriceInfo } from '../../utils/promotion.utils';
 
@@ -16,7 +15,7 @@ import { getVariantPriceInfo } from '../../utils/promotion.utils';
     selector: 'app-product-carousel',
     templateUrl: './product-carousel.component.html',
     styleUrls: ['./product-carousel.component.scss'],
-    imports: [CommonModule, ImageUrlPipe, StorefrontImageDirective, RouterLink, AnalyticsImpressionDirective],
+    imports: [CommonModule, ImageUrlPipe, RouterLink, AnalyticsImpressionDirective],
 })
 export class ProductCarouselComponent implements OnInit {
     protected readonly getBundleComparison = getBundleComparison;
@@ -101,5 +100,22 @@ export class ProductCarouselComponent implements OnInit {
     getVariantPrice(product: ProductModel, variant: ProductVariantModel): number {
         const price = getVariantPriceInfo(variant, product.promotions);
         return price.discountedPrice ?? price.originalPrice;
+    }
+
+    onImageLoad(event: Event): void {
+        const img = event.target as HTMLImageElement;
+        const container = img.closest('.img-container');
+        if (container) {
+            container.classList.remove('loading');
+        }
+    }
+
+    onImageError(event: Event): void {
+        const img = event.target as HTMLImageElement;
+        img.src = 'assets/images/placeholder-product.jpg';
+        const container = img.closest('.img-container');
+        if (container) {
+            container.classList.remove('loading');
+        }
     }
 }
