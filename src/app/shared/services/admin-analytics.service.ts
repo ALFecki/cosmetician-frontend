@@ -59,6 +59,10 @@ export interface AnalyticsReport extends AnalyticsPeriod {
     daily: (AnalyticsMetrics & { date: string })[];
     funnel: AnalyticsFunnel[];
     tables: Partial<Record<string, AnalyticsTableRow[]>>;
+    activity?: {
+        pages: { label: string; count: number }[];
+        clicks: { label: string; count: number }[];
+    };
 }
 
 @Injectable({ providedIn: 'root' })

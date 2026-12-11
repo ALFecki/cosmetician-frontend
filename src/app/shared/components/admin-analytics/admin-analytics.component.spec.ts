@@ -53,6 +53,10 @@ const report = {
         { ...funnel, device: 'desktop', visits: 4, productViews: 2, orders: 1 },
     ],
     tables: { products: [{ label: 'Крем для лица', units: 12, amountCents: 56050 }] },
+    activity: {
+        pages: [{ label: 'Каталог', count: 132 }],
+        clicks: [{ label: 'Открытие цены', count: 37 }],
+    },
 };
 
 describe('Admin analytics', () => {
@@ -79,6 +83,18 @@ describe('Admin analytics', () => {
     function loadReport() {
         return http.expectOne(request => request.method === 'GET' && request.url.endsWith('/analytics/report'));
     }
+
+    it('shows aggregate views and clicks even if no consented visits have been recorded', () => {
+        loadReport().flush({ ...report, trackingSince: null, funnel: [] });
+        harness.detectChanges();
+        const root = harness.routeNativeElement!;
+        const activity = root.querySelector('#analytics-activity');
+        expect(activity?.textContent).toContain('Каталог');
+        expect(activity?.textContent).toContain('132');
+        expect(activity?.textContent).toContain('Открытие цены');
+        expect(activity?.textContent).toContain('37');
+        expect(root.querySelector('#analytics-funnel')?.textContent).toContain('Нет доступных данных о визитах');
+    });
 
     it('renders the chosen period, converts visits into rates, and follows a same-route link to filtered orders', async () => {
         const request = loadReport();

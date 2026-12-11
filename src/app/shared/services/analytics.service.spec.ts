@@ -28,6 +28,40 @@ describe('storefront analytics', () => {
         sessionStorage.removeItem(visitKey);
     });
 
+    for (const choice of [null, false, true]) {
+        it(`counts public page views and clicks independently of consent (${choice})`, fakeAsync(() => {
+            const originalUrl = location.href;
+            try {
+                history.replaceState(null, '', `/product/${productId}?private=value#details`);
+                if (choice !== null) analytics.setConsent(choice);
+                analytics.pageOpened();
+                history.replaceState(null, '', `/product/${productId}?filter=brand`);
+                analytics.pageOpened();
+                analytics.trackProduct('price_reveal', { id: productId });
+                analytics.track({ kind: 'content_click', context: 'banner', entityId: productId });
+                history.replaceState(null, '', '/guest-order/private-order');
+                analytics.pageOpened();
+                analytics.track({ kind: 'checkout_start' });
+                analytics.trackProduct('price_reveal', { id: productId });
+                tick(5000);
+
+                const activity = send.calls.allArgs().filter(([url]) => url === environment.server_url + '/analytics/activity');
+                expect(activity.length).toBe(1);
+                const options = activity[0]?.[1];
+                expect(options?.credentials).toBe('omit');
+                expect(options?.referrerPolicy).toBe('strict-origin');
+                expect(JSON.parse(String(options?.body))).toEqual({ 'page.product': 1, 'click.price': 1, 'click.banner': 1 });
+                if (choice !== true) {
+                    expect(send.calls.allArgs().map(([url]) => url)).toEqual([environment.server_url + '/analytics/activity']);
+                    expect(analytics.checkoutVisitId()).toBeUndefined();
+                    expect(sessionStorage.getItem(visitKey)).toBeNull();
+                }
+            } finally {
+                history.replaceState(null, '', originalUrl);
+            }
+        }));
+    }
+
     it('sends and stores nothing before consent, then sends a visit ahead of its first product event', fakeAsync(() => {
         analytics.start();
         analytics.track({ kind: 'product_view', context: 'product', entityId: productId });

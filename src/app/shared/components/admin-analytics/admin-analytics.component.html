@@ -177,6 +177,50 @@
             }
         </section>
 
+        @if (data.activity; as activity) {
+            <section id="analytics-activity" class="panel" aria-labelledby="analytics-activity-title">
+                <header class="panel-heading">
+                    <div>
+                        <h2 id="analytics-activity-title">Активность на сайте</h2>
+                        <p>Общее количество просмотров и действий за выбранный период.</p>
+                    </div>
+                </header>
+                <div class="paired-panels">
+                    @for (
+                        group of [
+                            { title: 'Просмотры страниц', label: 'Раздел', rows: activity.pages },
+                            { title: 'Клики и действия', label: 'Действие', rows: activity.clicks },
+                        ];
+                        track group.title
+                    ) {
+                        <div class="table-scroll" tabindex="0" [attr.aria-label]="group.title">
+                            <h3>{{ group.title }}</h3>
+                            @if (group.rows.length) {
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">{{ group.label }}</th>
+                                            <th scope="col">Количество</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @for (row of group.rows; track row.label) {
+                                            <tr>
+                                                <th scope="row">{{ row.label }}</th>
+                                                <td>{{ formatCount(row.count) }}</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            } @else {
+                                <p class="empty">За этот период данных пока нет.</p>
+                            }
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+
         <div class="paired-panels">
             <section class="panel" id="analytics-funnel" aria-labelledby="analytics-funnel-title">
                 <header class="panel-heading">
