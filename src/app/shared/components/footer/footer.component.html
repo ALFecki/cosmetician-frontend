@@ -155,15 +155,15 @@
                     <div class="footer-bottom-links">
                         <a routerLink="/policy" class="bottom-link">Политика конфиденциальности</a>
                         <details class="analytics-settings">
-                            <summary class="bottom-link">Настройки аналитики</summary>
+                            <summary class="bottom-link">Настройки аналитики визитов</summary>
                             <div class="analytics-settings-content">
                                 <p aria-live="polite">
                                     {{
                                         analytics.consent() === null
                                             ? 'Выбор не сделан'
                                             : analytics.consent()
-                                              ? 'Аналитика включена'
-                                              : 'Аналитика выключена'
+                                              ? 'Аналитика визитов включена'
+                                              : 'Аналитика визитов выключена'
                                     }}
                                 </p>
                                 <ng-container *ngTemplateOutlet="analyticsChoices" />
@@ -180,16 +180,18 @@
 
 <ng-template #analyticsChoices>
     <div class="analytics-choices">
-        <button class="btn btn-outline-primary btn-sm" type="button" (click)="analytics.setConsent(true)">Разрешить аналитику</button>
+        <button class="btn btn-outline-primary btn-sm" type="button" (click)="analytics.setConsent(true)">
+            Разрешить аналитику визитов
+        </button>
         <button class="btn btn-outline-primary btn-sm" type="button" (click)="analytics.setConsent(false)">Отказаться</button>
     </div>
 </ng-template>
 
 @if (analyticsReady() && analytics.consent() === null) {
-    <section class="analytics-notice" aria-label="Согласие на аналитику">
+    <section class="analytics-notice" aria-label="Согласие на аналитику визитов">
         <p>
-            С вашего разрешения мы собираем данные о действиях в магазине и связываем визит с оформленным заказом, чтобы улучшать каталог и
-            оформление. <a class="footer-link" routerLink="/policy">Подробнее в политике конфиденциальности</a>.
+            С вашего разрешения мы анализируем действия в рамках визита и связываем его с оформленным заказом. Это помогает улучшать каталог
+            и оформление. <a class="footer-link" routerLink="/policy">Подробнее в политике конфиденциальности</a>.
         </p>
         <ng-container *ngTemplateOutlet="analyticsChoices" />
     </section>
