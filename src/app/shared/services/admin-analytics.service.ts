@@ -62,6 +62,8 @@ export interface AnalyticsReport extends AnalyticsPeriod {
     activity?: {
         pages: { label: string; count: number }[];
         clicks: { label: string; count: number }[];
+        daily?: { date: string; views: number; clicks: number }[];
+        recordedSince?: string | null;
     };
 }
 

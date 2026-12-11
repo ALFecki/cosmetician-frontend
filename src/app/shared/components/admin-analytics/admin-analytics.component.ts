@@ -160,6 +160,10 @@ export class AdminAnalyticsComponent {
         return Math.max(0, ...(this.report?.daily.map(day => day[this.chartMetric]) ?? []));
     }
 
+    get activityChartMax(): number {
+        return (this.report?.activity?.daily ?? []).reduce((maximum, day) => Math.max(maximum, day.views, day.clicks), 0);
+    }
+
     get chartTitle(): string {
         return this.chartOptions.find(option => option.key === this.chartMetric)?.title ?? '';
     }

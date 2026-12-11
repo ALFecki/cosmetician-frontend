@@ -227,6 +227,44 @@ a.kpi-value {
     margin-top: 6px;
 }
 
+.activity-trend {
+    margin-bottom: 20px;
+}
+
+.activity-views {
+    --series-color: var(--admin-accent);
+}
+
+.activity-clicks {
+    --series-color: #3a7164;
+}
+
+.activity-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-bottom: 10px;
+
+    span::before {
+        content: '';
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        margin-right: 6px;
+        border-radius: 2px;
+        background: var(--series-color);
+    }
+}
+
+.activity-column {
+    gap: 2px;
+
+    span {
+        width: min(42%, 22px);
+        background: var(--series-color);
+    }
+}
+
 details {
     margin-top: 12px;
     border-top: 1px solid var(--admin-line);

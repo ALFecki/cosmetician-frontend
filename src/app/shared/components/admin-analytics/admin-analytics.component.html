@@ -185,6 +185,73 @@
                         <p>Общее количество просмотров и действий за выбранный период.</p>
                     </div>
                 </header>
+                @if (activity.daily; as days) {
+                    <section class="activity-trend" id="analytics-activity-daily" aria-labelledby="activity-daily-title">
+                        <h3 id="activity-daily-title">Просмотры и клики по дням</h3>
+                        @if (activity.recordedSince && activity.recordedSince > period.from) {
+                            <p class="notice">Первые данные доступны с {{ formatDate(activity.recordedSince) }}.</p>
+                        }
+                        @let maximum = activityChartMax;
+                        @if (maximum) {
+                            <div class="activity-legend">
+                                <span class="activity-views">Просмотры</span>
+                                <span class="activity-clicks">Клики и действия</span>
+                            </div>
+                            <div class="chart-scroll" tabindex="0" aria-label="Просмотры и клики по дням">
+                                <div class="chart" [style.--days]="days.length" aria-hidden="true">
+                                    @for (day of days; track day.date) {
+                                        <div
+                                            class="chart-column activity-column"
+                                            [title]="
+                                                formatDate(day.date) +
+                                                ' · Просмотры ' +
+                                                formatCount(day.views) +
+                                                ' · Клики ' +
+                                                formatCount(day.clicks)
+                                            "
+                                        >
+                                            <span class="activity-views" [style.height.%]="(day.views / maximum) * 100"></span>
+                                            <span class="activity-clicks" [style.height.%]="(day.clicks / maximum) * 100"></span>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                            <div class="chart-caption">
+                                <span>{{ formatDate(period.from) }}</span>
+                                @if (period.from !== period.to) {
+                                    <span>{{ formatDate(period.to) }}</span>
+                                }
+                            </div>
+                            <details>
+                                <summary>Значения по дням</summary>
+                                <div class="table-scroll" tabindex="0" aria-label="Таблица просмотров и кликов по дням">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Дата</th>
+                                                <th scope="col">Просмотры</th>
+                                                <th scope="col">Клики и действия</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @for (day of days; track day.date) {
+                                                <tr>
+                                                    <th scope="row">
+                                                        <time [attr.datetime]="day.date">{{ formatDate(day.date) }}</time>
+                                                    </th>
+                                                    <td>{{ formatCount(day.views) }}</td>
+                                                    <td>{{ formatCount(day.clicks) }}</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </details>
+                        } @else {
+                            <p class="empty">За выбранный период просмотры и клики не зарегистрированы.</p>
+                        }
+                    </section>
+                }
                 <div class="paired-panels">
                     @for (
                         group of [

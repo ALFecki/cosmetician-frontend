@@ -96,6 +96,40 @@ describe('Admin analytics', () => {
         expect(root.querySelector('#analytics-funnel')?.textContent).toContain('Нет доступных данных о визитах');
     });
 
+    it('compares both activity series by day, including days with no activity', () => {
+        loadReport().flush({
+            ...report,
+            activity: {
+                ...report.activity,
+                recordedSince: '2026-01-02',
+                daily: [
+                    { date: from, views: 0, clicks: 0 },
+                    { date: '2026-01-02', views: 10, clicks: 3 },
+                    { date: '2026-01-03', views: 0, clicks: 0 },
+                    { date: '2026-01-04', views: 12, clicks: 0 },
+                    { date: '2026-01-05', views: 0, clicks: 0 },
+                    { date: '2026-01-06', views: 0, clicks: 0 },
+                    { date: to, views: 0, clicks: 0 },
+                ],
+            },
+        });
+        harness.detectChanges();
+        const chart = harness.routeNativeElement!.querySelector('#analytics-activity-daily');
+        expect(chart?.querySelector('[aria-label="Просмотры и клики по дням"]')).not.toBeNull();
+        expect(chart?.textContent).toContain('Первые данные доступны с 02.01.2026.');
+        const rows = Array.from(chart?.querySelectorAll('tbody tr') ?? []);
+        expect(rows.map(row => Array.from(row.querySelectorAll('td')).map(cell => cell.textContent?.trim()))).toEqual([
+            ['0', '0'],
+            ['10', '3'],
+            ['0', '0'],
+            ['12', '0'],
+            ['0', '0'],
+            ['0', '0'],
+            ['0', '0'],
+        ]);
+        expect(rows[2]?.querySelector('time')?.dateTime).toBe('2026-01-03');
+    });
+
     it('renders the chosen period, converts visits into rates, and follows a same-route link to filtered orders', async () => {
         const request = loadReport();
         expect(request.request.params.get('from')).toBe(from);
