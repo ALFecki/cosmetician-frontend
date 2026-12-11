@@ -1,6 +1,7 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { inject, Injectable, NgZone, OnDestroy, PLATFORM_ID, signal } from '@angular/core';
 import { environment } from '../../../environments/environment';
+import { StorefrontActivityService } from './storefront-activity.service';
 
 type ContentContext = 'banner' | 'article' | 'collection' | 'bundle_tab' | 'bundle_product';
 type ProductKind = 'product_view' | 'price_reveal' | 'cart_add';
@@ -70,6 +71,7 @@ export class AnalyticsService implements OnDestroy {
     private readonly document = inject(DOCUMENT);
     private readonly browser = isPlatformBrowser(inject(PLATFORM_ID)) ? this.document.defaultView : null;
     private readonly zone = inject(NgZone);
+    private readonly activity = inject(StorefrontActivityService);
     private readonly choice = signal<boolean | null>(null);
     readonly consent = this.choice.asReadonly();
     private started = false;
@@ -101,6 +103,9 @@ export class AnalyticsService implements OnDestroy {
         const { kind } = event;
         const entityId = 'entityId' in event ? event.entityId : undefined;
         if (entityId !== undefined && (!uuid.test(entityId) || entityId === nilUuid)) return;
+        if (kind === 'price_reveal') this.activity.click('price');
+        if (kind === 'cart_add') this.activity.click('cart_add');
+        if (kind === 'content_click') this.activity.click(event.context);
         const visit = this.activeVisit();
         if (!visit || visit.queue.length >= maxBatch * 4) return;
         const id = this.browser?.crypto?.randomUUID?.();
@@ -115,6 +120,11 @@ export class AnalyticsService implements OnDestroy {
     }
 
     pageOpened(): void {
+        this.activity.pageOpened();
+        this.scheduleVisit();
+    }
+
+    private scheduleVisit(): void {
         const visit = this.activeVisit();
         if (visit && !visit.registered) this.schedule();
     }
@@ -163,7 +173,7 @@ export class AnalyticsService implements OnDestroy {
             this.clearVisit();
             this.writeStorage('sessionStorage', visitKey, null);
         } else {
-            this.pageOpened();
+            this.scheduleVisit();
         }
     }
 
